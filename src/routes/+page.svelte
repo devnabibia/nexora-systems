@@ -1,14 +1,17 @@
 <script lang="ts">
-  let menuOpen = $state(false);
+  import { onMount } from 'svelte';
 
-  const services = [
+  let menuOpen = $state(false);
+  const API_BASE_URL = 'https://nexora-api-7p2e.onrender.com';
+
+  let services = $state([
     { number: '01', title: 'Custom software', text: 'Purpose-built web applications and platforms shaped around the way your business works.', icon: '⌘' },
     { number: '02', title: 'Digital products', text: 'From first prototype to production, we turn useful ideas into dependable digital experiences.', icon: '◇' },
     { number: '03', title: 'Cloud & infrastructure', text: 'Secure deployments, resilient systems, integrations and infrastructure that can grow with you.', icon: '⌁' },
     { number: '04', title: 'Technical consulting', text: 'Practical engineering guidance, architecture reviews and support for your next stage of growth.', icon: '↗' }
   ];
 
-  const products = [
+  let products = $state([
     { name: 'TouchIn', type: 'Inventory management', description: 'A multi-branch inventory and sales platform designed to give teams a clearer view of stock and operations.', tag: 'Business operations', mark: 'T' },
     { name: 'WSChat', type: 'Communication platform', description: 'A modern messaging experience with real-time conversations and voice and video communication.', tag: 'Communication', mark: 'W' },
     { name: 'Fursa', type: 'Opportunity marketplace', description: 'A platform connecting people to work opportunities and helping businesses find the talent they need.', tag: 'Marketplace', mark: 'F' },
@@ -16,6 +19,64 @@
   ];
 
   const year = new Date().getFullYear();
+
+  onMount(() => {
+    let active = true;
+
+    async function loadCompanyData() {
+      try {
+        const [servicesResponse, projectsResponse] = await Promise.all([
+          fetch(`${API_BASE_URL}/api/v1/services`),
+          fetch(`${API_BASE_URL}/api/v1/projects`)
+        ]);
+
+        if (!servicesResponse.ok || !projectsResponse.ok) {
+          throw new Error('The Nexora API returned an unsuccessful response.');
+        }
+
+        const [servicesPayload, projectsPayload] = await Promise.all([
+          servicesResponse.json(),
+          projectsResponse.json()
+        ]);
+
+        if (!active) return;
+
+        if (Array.isArray(servicesPayload.data)) {
+          services = servicesPayload.data.map((item: { name: string; description: string }, index: number) => ({
+            number: String(index + 1).padStart(2, '0'),
+            title: item.name,
+            text: item.description,
+            icon: ['⌘', '◇', '⌁', '↗'][index % 4]
+          }));
+        }
+
+        if (Array.isArray(projectsPayload.data)) {
+          const presentation: Record<string, { type: string; tag: string; mark: string }> = {
+            touchin: { type: 'Inventory management', tag: 'Business operations', mark: 'T' },
+            wschat: { type: 'Communication platform', tag: 'Communication', mark: 'W' },
+            fursa: { type: 'Opportunity marketplace', tag: 'Marketplace', mark: 'F' },
+            'finance-tracker': { type: 'Personal finance', tag: 'Financial tools', mark: '₣' }
+          };
+
+          products = projectsPayload.data.map((item: { slug: string; name: string; description: string; url: string }) => ({
+            name: item.name,
+            type: presentation[item.slug]?.type ?? 'Software product',
+            description: item.description,
+            tag: presentation[item.slug]?.tag ?? 'Nexora project',
+            mark: presentation[item.slug]?.mark ?? item.name.charAt(0).toUpperCase(),
+            url: item.url
+          }));
+        }
+      } catch (error) {
+        console.warn('Using the built-in Nexora content because the API is not available:', error);
+      }
+    }
+
+    void loadCompanyData();
+    return () => {
+      active = false;
+    };
+  });
 </script>
 
 <svelte:head>
@@ -100,7 +161,7 @@
         {#each products as product, i}
           <article class="product-card">
             <div class="product-visual visual-{i + 1}"><span class="product-mark">{product.mark}</span><span class="visual-orbit"></span><span class="visual-caption">{product.tag}</span></div>
-            <div class="product-info"><p class="product-type">{product.type}</p><h3>{product.name}</h3><p>{product.description}</p><a href="#contact">Learn more <span>↗</span></a></div>
+            <div class="product-info"><p class="product-type">{product.type}</p><h3>{product.name}</h3><p>{product.description}</p><a href={product.url ?? '#contact'} target={product.url ? '_blank' : undefined} rel={product.url ? 'noreferrer' : undefined}>Learn more <span>↗</span></a></div>
           </article>
         {/each}
       </div>
