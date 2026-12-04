@@ -9,14 +9,14 @@
     { number: '02', title: 'Digital products', text: 'From first prototype to production, we turn useful ideas into dependable digital experiences.', icon: '◇' },
     { number: '03', title: 'Cloud & infrastructure', text: 'Secure deployments, resilient systems, integrations and infrastructure that can grow with you.', icon: '⌁' },
     { number: '04', title: 'Technical consulting', text: 'Practical engineering guidance, architecture reviews and support for your next stage of growth.', icon: '↗' }
-  ];
+  ]);
 
   let products = $state([
-    { name: 'TouchIn', type: 'Inventory management', description: 'A multi-branch inventory and sales platform designed to give teams a clearer view of stock and operations.', tag: 'Business operations', mark: 'T' },
-    { name: 'WSChat', type: 'Communication platform', description: 'A modern messaging experience with real-time conversations and voice and video communication.', tag: 'Communication', mark: 'W' },
-    { name: 'Fursa', type: 'Opportunity marketplace', description: 'A platform connecting people to work opportunities and helping businesses find the talent they need.', tag: 'Marketplace', mark: 'F' },
-    { name: 'Finance Tracker', type: 'Personal finance', description: 'A straightforward way to organise income, expenses and understand everyday financial activity.', tag: 'Financial tools', mark: '₣' }
-  ];
+    { name: 'TouchIn', type: 'Inventory management', description: 'A multi-branch inventory and sales platform designed to give teams a clearer view of stock and operations.', tag: 'Business operations', mark: 'T', url: 'https://github.com/devnabibia/TouchIn' },
+    { name: 'WSChat', type: 'Communication platform', description: 'A modern messaging experience with real-time conversations and voice and video communication.', tag: 'Communication', mark: 'W', url: 'https://github.com/devnabibia/wschat' },
+    { name: 'Fursa', type: 'Opportunity marketplace', description: 'A platform connecting people to work opportunities and helping businesses find the talent they need.', tag: 'Marketplace', mark: 'F', url: 'https://github.com/devnabibia/Fursa' },
+    { name: 'Finance Tracker', type: 'Personal finance', description: 'A straightforward way to organise income, expenses and understand everyday financial activity.', tag: 'Financial tools', mark: '₣', url: 'https://github.com/devnabibia/finance_tracker' }
+  ]);
 
   const year = new Date().getFullYear();
 
