@@ -47,6 +47,7 @@ func NewHandler(logger *slog.Logger, allowedOrigins []string) http.Handler {
 	mux.HandleFunc("GET /healthz", h.health)
 	mux.HandleFunc("GET /api/v1/services", h.services)
 	mux.HandleFunc("GET /api/v1/projects", h.projects)
+	mux.HandleFunc("POST /api/v1/contact", h.contact)
 	return h.cors(mux)
 }
 
@@ -88,7 +89,7 @@ func (h *Handler) cors(next http.Handler) http.Handler {
 			w.Header().Add("Vary", "Origin")
 		}
 
-		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
