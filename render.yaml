@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: nexora-api
+    runtime: go
+    rootDir: backend
+    buildCommand: go build -o app ./cmd/api
+    startCommand: ./app
+    healthCheckPath: /healthz
+    plan: free
+    envVars:
+      - key: GO_VERSION
+        value: 1.23.0
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
