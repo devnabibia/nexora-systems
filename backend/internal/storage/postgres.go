@@ -1,0 +1,86 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	_ "github.com/lib/pq"
+)
+
+type Enquiry struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	Company   string    `json:"company,omitempty"`
+	Subject   string    `json:"subject"`
+	Message   string    `json:"message"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type Postgres struct { db *sql.DB }
+
+func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
+	if strings.TrimSpace(dsn) == "" { return nil, errors.New("database URL is required") }
+	db, err := sql.Open("postgres", dsn)
+	if err != nil { return nil, fmt.Errorf("open postgres: %w", err) }
+	db.SetMaxOpenConns(10)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	if err := db.PingContext(ctx); err != nil { db.Close(); return nil, fmt.Errorf("connect postgres: %w", err) }
+	const schema = `CREATE TABLE IF NOT EXISTS nexora_enquiries (
+		id BIGSERIAL PRIMARY KEY,
+		name VARCHAR(100) NOT NULL,
+		email VARCHAR(254) NOT NULL,
+		company VARCHAR(120) NOT NULL DEFAULT '',
+		subject VARCHAR(120) NOT NULL,
+		message TEXT NOT NULL,
+		status VARCHAR(20) NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','closed')),
+		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS nexora_enquiries_created_at_idx ON nexora_enquiries (created_at DESC);
+	CREATE INDEX IF NOT EXISTS nexora_enquiries_status_idx ON nexora_enquiries (status);`
+	if _, err := db.ExecContext(ctx, schema); err != nil { db.Close(); return nil, fmt.Errorf("migrate enquiries: %w", err) }
+	return &Postgres{db: db}, nil
+}
+
+func (p *Postgres) Close() error { return p.db.Close() }
+
+func (p *Postgres) CreateEnquiry(ctx context.Context, e Enquiry) (int64, error) {
+	var id int64
+	err := p.db.QueryRowContext(ctx, `INSERT INTO nexora_enquiries (name,email,company,subject,message)
+		VALUES ($1,$2,$3,$4,$5) RETURNING id`, e.Name,e.Email,e.Company,e.Subject,e.Message).Scan(&id)
+	return id, err
+}
+
+func (p *Postgres) ListEnquiries(ctx context.Context, status string, limit int) ([]Enquiry, error) {
+	if limit < 1 || limit > 100 { limit = 50 }
+	query := `SELECT id,name,email,company,subject,message,status,created_at FROM nexora_enquiries`
+	args := []any{}
+	if status != "" { query += " WHERE status = $1"; args = append(args,status) }
+	query += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d",len(args)+1)
+	args = append(args,limit)
+	rows, err := p.db.QueryContext(ctx,query,args...)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	items := make([]Enquiry,0)
+	for rows.Next() {
+		var e Enquiry
+		if err := rows.Scan(&e.ID,&e.Name,&e.Email,&e.Company,&e.Subject,&e.Message,&e.Status,&e.CreatedAt); err != nil { return nil,err }
+		items = append(items,e)
+	}
+	return items, rows.Err()
+}
+
+func (p *Postgres) UpdateEnquiryStatus(ctx context.Context, id int64, status string) error {
+	result, err := p.db.ExecContext(ctx,`UPDATE nexora_enquiries SET status=$1 WHERE id=$2`,status,id)
+	if err != nil { return err }
+	count, err := result.RowsAffected()
+	if err != nil { return err }
+	if count == 0 { return sql.ErrNoRows }
+	return nil
+}

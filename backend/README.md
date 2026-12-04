@@ -1,12 +1,16 @@
 # Nexora Go API
 
-A small Go HTTP API that complements the SvelteKit company website.
+Go HTTP API for the Nexora Systems SvelteKit website.
 
 ## Endpoints
 
-- `GET /healthz` — health check for the hosting platform.
-- `GET /api/v1/services` — Nexora Systems service catalogue.
-- `GET /api/v1/projects` — featured engineering projects.
+- `GET /healthz` — hosting health check.
+- `GET /api/v1/services` — service catalogue.
+- `GET /api/v1/projects` — featured projects.
+- `POST /api/v1/contact` — validate and capture customer enquiries.
+- `GET /api/v1/admin/enquiries` — list enquiries (Bearer token required).
+- `GET /api/v1/admin/enquiries?status=new` — filter by `new`, `in_progress`, or `closed`.
+- `PATCH /api/v1/admin/enquiries/{id}` — update an enquiry status (Bearer token required).
 
 ## Run locally
 
@@ -21,8 +25,13 @@ The server listens on port `8080` by default. Set `PORT` to override it.
 
 ## Configuration
 
-- `PORT`: HTTP listen port (default: `8080`).
-- `CORS_ALLOWED_ORIGINS`: comma-separated browser origins allowed to call the API, for example `http://localhost:5173,https://your-site.example`. Avoid `*` in production.
+- `PORT`: HTTP listen port (default `8080`).
+- `CORS_ALLOWED_ORIGINS`: comma-separated allowed browser origins. Avoid `*` in production.
+- `DATABASE_URL`: PostgreSQL connection URL. When configured, the API creates the `nexora_enquiries` table and persists enquiries.
+- `ADMIN_API_TOKEN`: long random secret used as a Bearer token for admin endpoints. Keep it private and do not commit it.
+- `RESEND_API_KEY`, `RESEND_FROM`, `CONTACT_TO`: optional email delivery settings. If email is unavailable but PostgreSQL is configured, the enquiry is still safely stored.
+
+Lead management remains disabled until both `DATABASE_URL` and `ADMIN_API_TOKEN` are configured. The API exits on startup if a supplied database URL cannot be reached or migrated.
 
 ## Test
 
@@ -32,4 +41,4 @@ go test ./...
 go vet ./...
 ```
 
-The service uses only the Go standard library. It includes request timeouts, JSON logging, and graceful shutdown.
+The API uses PostgreSQL through `lib/pq`, request timeouts, JSON logging, and graceful shutdown. Admin access is protected with a constant-time Bearer token comparison.
