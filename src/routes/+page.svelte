@@ -2,6 +2,34 @@
   import { onMount } from 'svelte';
 
   let menuOpen = $state(false);
+  let enquiry = $state({ name: '', email: '', company: '', subject: '', message: '' });
+  let submitting = $state(false);
+  let enquiryMessage = $state('');
+  let enquiryError = $state(false);
+
+  async function submitEnquiry(event: SubmitEvent) {
+    event.preventDefault();
+    if (submitting) return;
+    submitting = true;
+    enquiryMessage = '';
+    enquiryError = false;
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(enquiry)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? 'We could not send your enquiry. Please try again.');
+      enquiryMessage = result.message ?? 'Thank you. Your enquiry has been sent.';
+      enquiry = { name: '', email: '', company: '', subject: '', message: '' };
+    } catch (error) {
+      enquiryError = true;
+      enquiryMessage = error instanceof Error ? error.message : 'Something went wrong. Please email us directly.';
+    } finally {
+      submitting = false;
+    }
+  }
   const API_BASE_URL = 'https://nexora-api-7p2e.onrender.com';
 
   let services = $state([
@@ -189,8 +217,19 @@
 
   <section class="contact-section" id="contact">
     <div class="container contact-panel">
-      <div><p class="eyebrow">Have a challenge in mind?</p><h2>Let's build something <em>that matters.</em></h2><p>Tell us about the idea, the problem or the opportunity. We'll take it from there.</p></div>
-      <div class="contact-actions"><a class="btn btn-primary" href="mailto:nangendodennis@gmail.com?subject=Project%20enquiry%20%E2%80%94%20Nexora%20Systems">Email our team <span>↗</span></a><a class="contact-email" href="mailto:nangendodennis@gmail.com">nangendodennis@gmail.com</a></div>
+      <div class="contact-intro"><p class="eyebrow">Have a challenge in mind?</p><h2>Let's build something <em>that matters.</em></h2><p>Tell us about the idea, the problem or the opportunity. We'll get back to you as soon as possible.</p><a class="contact-email" href="mailto:nangendodennis@gmail.com">Prefer email? nangendodennis@gmail.com</a></div>
+      <form class="enquiry-form" onsubmit={submitEnquiry}>
+        <div class="form-row">
+          <label>Your name<input required minlength="2" maxlength="100" autocomplete="name" bind:value={enquiry.name} placeholder="Jane Doe" /></label>
+          <label>Email address<input required type="email" maxlength="254" autocomplete="email" bind:value={enquiry.email} placeholder="jane@company.com" /></label>
+        </div>
+        <label>Company <span class="optional">(optional)</span><input maxlength="120" autocomplete="organization" bind:value={enquiry.company} placeholder="Your organisation" /></label>
+        <label>What can we help with?<input required minlength="3" maxlength="120" bind:value={enquiry.subject} placeholder="Website, platform, API, consulting..." /></label>
+        <label>Tell us a little more<textarea required minlength="20" maxlength="5000" rows="5" bind:value={enquiry.message} placeholder="Share the challenge, goals and any useful context..." /></label>
+        {#if enquiryMessage}<p class:form-error={enquiryError} class="form-feedback" role="status">{enquiryMessage}</p>{/if}
+        <button class="btn btn-primary submit-button" type="submit" disabled={submitting}>{submitting ? 'Sending enquiry…' : 'Send enquiry'} <span>↗</span></button>
+        <p class="form-privacy">Your details are used only to respond to this enquiry.</p>
+      </form>
     </div>
   </section>
 </main>
@@ -218,8 +257,8 @@
   .products{background:#080d18}.product-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:17px}.product-card{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#0e1727;transition:transform .25s,border-color .25s}.product-card:hover{transform:translateY(-5px);border-color:rgba(118,169,255,.4)}.product-visual{height:165px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 50%,rgba(83,143,231,.28),transparent 56%),#14233a}.visual-2{background:radial-gradient(circle at 50% 50%,rgba(94,234,212,.18),transparent 60%),#10262c}.visual-3{background:radial-gradient(circle at 50% 50%,rgba(170,131,255,.23),transparent 60%),#201a35}.visual-4{background:radial-gradient(circle at 50% 50%,rgba(242,184,112,.2),transparent 60%),#2a211b}.product-mark{font:800 4rem Manrope;color:rgba(231,241,255,.92);z-index:1;text-shadow:0 8px 35px rgba(0,0,0,.25)}.visual-orbit{position:absolute;width:125px;height:125px;border:1px solid rgba(185,211,255,.25);border-radius:38%;transform:rotate(35deg)}.visual-caption{position:absolute;bottom:13px;left:15px;color:#aabbd4;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase}.product-info{padding:21px}.product-type{color:var(--cyan);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;margin:0 0 9px}.product-info h3{font-size:1.2rem}.product-info>p:not(.product-type){min-height:88px}.product-footnote{color:#64738a;font-size:.72rem;margin-top:22px}
   .statement{padding:100px 0;background:linear-gradient(110deg,#101c30,#0b1423);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.statement-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:90px;align-items:center}.statement h2,.contact-panel h2{font:750 clamp(2.2rem,4vw,3.7rem)/1.13 Manrope;letter-spacing:-.05em;margin:18px 0 0}.statement-copy p{color:#a5b2c6;line-height:1.9;font-size:.92rem;margin:0 0 17px}.statement-copy .text-link{margin-top:8px}
   .approach{background:#0b1220}.approach-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:90px}.approach .section-heading{margin:0}.steps{border-top:1px solid var(--line)}.step{display:grid;grid-template-columns:48px 1fr;gap:20px;padding:25px 0;border-bottom:1px solid var(--line)}.step>span{color:var(--cyan);font-size:.76rem;padding-top:3px}.step h3{margin-bottom:7px}.step p{max-width:450px}
-  .contact-section{padding:30px 0 100px;background:#0b1220}.contact-panel{border:1px solid rgba(139,183,255,.25);border-radius:15px;padding:55px 60px;display:flex;align-items:center;justify-content:space-between;gap:35px;background:radial-gradient(ellipse at 80% 10%,rgba(68,126,202,.18),transparent 55%),#111e32}.contact-panel>div:first-child{max-width:650px}.contact-panel h2{font-size:clamp(2rem,4vw,3.1rem)}.contact-panel>div>p:last-child{color:#a5b2c6;line-height:1.7}.contact-actions{display:flex;flex-direction:column;align-items:flex-start;gap:15px;flex-shrink:0}.contact-email{font-size:.76rem;color:#9aabc2}
+  .contact-section{padding:30px 0 100px;background:#0b1220}.contact-panel{border:1px solid rgba(139,183,255,.25);border-radius:15px;padding:55px 60px;display:flex;align-items:center;justify-content:space-between;gap:35px;background:radial-gradient(ellipse at 80% 10%,rgba(68,126,202,.18),transparent 55%),#111e32}.contact-intro{max-width:430px;align-self:flex-start}.contact-intro>p:last-of-type{color:#a5b2c6;line-height:1.7}.enquiry-form{width:min(100%,560px);display:flex;flex-direction:column;gap:15px}.enquiry-form label{display:flex;flex-direction:column;gap:7px;color:#d5e0f0;font-size:.76rem;font-weight:600}.enquiry-form input,.enquiry-form textarea{width:100%;border:1px solid rgba(158,184,222,.22);border-radius:7px;background:#0b1526;color:#f4f7fb;padding:12px 13px;font:400 .84rem 'DM Sans';outline:none;transition:border-color .2s}.enquiry-form input:focus,.enquiry-form textarea:focus{border-color:#8bb7ff}.enquiry-form textarea{resize:vertical;min-height:120px}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:13px}.optional,.form-privacy{color:#8191a8;font-weight:400}.form-feedback{margin:0;color:#80e0c5;font-size:.82rem;line-height:1.5}.form-feedback.form-error{color:#ffaaa5}.submit-button{border:0;cursor:pointer;align-self:flex-start}.submit-button:disabled{opacity:.65;cursor:wait}.form-privacy{font-size:.68rem;margin:0}.contact-panel h2{font-size:clamp(2rem,4vw,3.1rem)}.contact-panel>div>p:last-child{color:#a5b2c6;line-height:1.7}.contact-actions{display:flex;flex-direction:column;align-items:flex-start;gap:15px;flex-shrink:0}.contact-email{font-size:.76rem;color:#9aabc2}
   footer{background:#070b13;border-top:1px solid var(--line)}.footer-main{display:flex;align-items:center;justify-content:space-between;padding:35px 0}.footer-main>p{color:#8291a8;font-size:.82rem}.footer-links{display:flex;gap:22px}.footer-links a{color:#9baac0;font-size:.77rem}.footer-links a:hover{color:white}.footer-bottom{border-top:1px solid var(--line);padding:18px 0 23px;display:flex;justify-content:space-between;color:#617087;font-size:.68rem}
   @media(max-width:1000px){.hero-grid{grid-template-columns:1fr 1fr;gap:10px}.hero-copy h1{font-size:clamp(2.8rem,6vw,4.2rem)}.service-grid,.product-grid{grid-template-columns:repeat(2,1fr)}.service-card:nth-child(2){border-right:0}.service-card:nth-child(-n+2){border-bottom:1px solid var(--line)}.product-info>p:not(.product-type){min-height:unset}.statement-grid,.approach-grid{gap:45px}}
-  @media(max-width:700px){.nav-wrap{height:68px}nav{display:none;position:absolute;top:68px;left:0;right:0;padding:20px 24px 25px;background:#0b1220;border-bottom:1px solid var(--line);flex-direction:column;align-items:stretch;gap:20px}nav.open{display:flex}.nav-contact{text-align:center}.menu-toggle{display:block}.hero{padding-top:65px}.hero-grid{grid-template-columns:1fr}.hero-copy h1{font-size:clamp(2.8rem,13vw,4.2rem)}.hero-art{max-width:420px;justify-self:center;margin-top:35px}.hero-bottom{margin-top:35px;flex-wrap:wrap;justify-content:center;line-height:2}.hero-bottom i{display:none}.hero-bottom span{margin:0 7px}.section-heading{margin-bottom:32px}.service-grid,.product-grid{grid-template-columns:1fr}.service-card{border-right:0;border-bottom:1px solid var(--line);min-height:unset}.service-card:last-child{border-bottom:0}.product-visual{height:190px}.statement{padding:75px 0}.statement-grid,.approach-grid{grid-template-columns:1fr;gap:30px}.contact-section{padding-bottom:70px}.contact-panel{padding:34px 25px;align-items:flex-start;flex-direction:column}.footer-main{align-items:flex-start;flex-direction:column;gap:18px}.footer-main>p{margin:0}.footer-links{flex-wrap:wrap}.footer-bottom{gap:10px;flex-direction:column}}
+  @media(max-width:700px){.nav-wrap{height:68px}nav{display:none;position:absolute;top:68px;left:0;right:0;padding:20px 24px 25px;background:#0b1220;border-bottom:1px solid var(--line);flex-direction:column;align-items:stretch;gap:20px}nav.open{display:flex}.nav-contact{text-align:center}.menu-toggle{display:block}.hero{padding-top:65px}.hero-grid{grid-template-columns:1fr}.hero-copy h1{font-size:clamp(2.8rem,13vw,4.2rem)}.hero-art{max-width:420px;justify-self:center;margin-top:35px}.hero-bottom{margin-top:35px;flex-wrap:wrap;justify-content:center;line-height:2}.hero-bottom i{display:none}.hero-bottom span{margin:0 7px}.section-heading{margin-bottom:32px}.service-grid,.product-grid{grid-template-columns:1fr}.service-card{border-right:0;border-bottom:1px solid var(--line);min-height:unset}.service-card:last-child{border-bottom:0}.product-visual{height:190px}.statement{padding:75px 0}.statement-grid,.approach-grid{grid-template-columns:1fr;gap:30px}.contact-section{padding-bottom:70px}.contact-panel{padding:34px 25px;align-items:flex-start;flex-direction:column}.enquiry-form{width:100%}.form-row{grid-template-columns:1fr}.footer-main{align-items:flex-start;flex-direction:column;gap:18px}.footer-main>p{margin:0}.footer-links{flex-wrap:wrap}.footer-bottom{gap:10px;flex-direction:column}}
 </style>
