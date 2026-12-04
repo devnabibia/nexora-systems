@@ -1,0 +1,267 @@
+<script lang="ts">
+  const API_BASE_URL = 'https://nexora-api-7p2e.onrender.com';
+
+  type Enquiry = {
+    id: number;
+    name: string;
+    email: string;
+    company?: string;
+    subject: string;
+    message: string;
+    status: 'new' | 'in_progress' | 'closed';
+    createdAt: string;
+  };
+
+  let tokenDraft = $state('');
+  let token = $state('');
+  let enquiries = $state<Enquiry[]>([]);
+  let filter = $state('all');
+  let loading = $state(false);
+  let updatingID = $state<number | null>(null);
+  let error = $state('');
+  let notice = $state('');
+  let authenticated = $state(false);
+
+  async function signIn(event: SubmitEvent) {
+    event.preventDefault();
+    if (!tokenDraft.trim()) return;
+    token = tokenDraft.trim();
+    await loadEnquiries();
+  }
+
+  async function loadEnquiries() {
+    loading = true;
+    error = '';
+    notice = '';
+    try {
+      const suffix = filter === 'all' ? '' : `?status=${encodeURIComponent(filter)}`;
+      const response = await fetch(`${API_BASE_URL}/api/v1/admin/enquiries${suffix}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const payload = await response.json();
+      if (response.status === 401) throw new Error('That admin token was not accepted.');
+      if (!response.ok) throw new Error(payload.error ?? 'Could not load enquiries.');
+      enquiries = Array.isArray(payload.data) ? payload.data : [];
+      authenticated = true;
+      tokenDraft = '';
+    } catch (cause) {
+      authenticated = false;
+      token = '';
+      error = cause instanceof Error ? cause.message : 'Could not connect to the lead service.';
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function changeStatus(id: number, status: Enquiry['status']) {
+    updatingID = id;
+    error = '';
+    notice = '';
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/admin/enquiries/${id}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ status })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not update this enquiry.');
+      notice = 'Enquiry status updated.';
+      await loadEnquiries();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'Could not update the enquiry.';
+    } finally {
+      updatingID = null;
+    }
+  }
+
+  function signOut() {
+    token = '';
+    tokenDraft = '';
+    enquiries = [];
+    authenticated = false;
+    error = '';
+    notice = '';
+  }
+
+  function formatDate(value: string) {
+    return new Intl.DateTimeFormat('en-KE', {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    }).format(new Date(value));
+  }
+</script>
+
+<svelte:head>
+  <title>Enquiry dashboard — Nexora Systems</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="Private Nexora Systems customer enquiry management." />
+</svelte:head>
+
+<div class="admin-shell">
+  <header class="admin-header">
+    <a class="brand" href="/" aria-label="Nexora Systems home">
+      <span class="brand-symbol">N<span>.</span></span>
+      <span class="brand-name">NEXORA <small>SYSTEMS</small></span>
+    </a>
+    {#if authenticated}
+      <button class="quiet-button" onclick={signOut}>Sign out</button>
+    {/if}
+  </header>
+
+  <main class="admin-main">
+    {#if !authenticated}
+      <section class="login-panel">
+        <p class="eyebrow">PRIVATE WORKSPACE</p>
+        <h1>Enquiry dashboard</h1>
+        <p class="intro">Sign in with your admin access token to review and manage customer enquiries.</p>
+        <form onsubmit={signIn}>
+          <label for="admin-token">Admin access token</label>
+          <input id="admin-token" type="password" bind:value={tokenDraft} autocomplete="current-password" placeholder="Enter your private token" required />
+          <button class="primary-button" type="submit" disabled={loading || !tokenDraft.trim()}>
+            {loading ? 'Connecting…' : 'Open dashboard'}
+          </button>
+        </form>
+        {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+        <p class="security-note">Your token stays in this page's memory and is cleared when you sign out or close the page.</p>
+      </section>
+    {:else}
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">CUSTOMER RELATIONSHIPS</p>
+          <h1>Enquiries</h1>
+          <p class="intro">Review incoming requests and keep each conversation moving.</p>
+        </div>
+        <button class="quiet-button" onclick={loadEnquiries} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
+      </div>
+
+      <div class="toolbar">
+        <label for="status-filter">Show</label>
+        <select id="status-filter" bind:value={filter} onchange={loadEnquiries}>
+          <option value="all">All enquiries</option>
+          <option value="new">New</option>
+          <option value="in_progress">In progress</option>
+          <option value="closed">Closed</option>
+        </select>
+        <span class="count">{enquiries.length} {enquiries.length === 1 ? 'enquiry' : 'enquiries'}</span>
+      </div>
+
+      {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+      {#if notice}<p class="feedback success" role="status">{notice}</p>{/if}
+
+      {#if loading && enquiries.length === 0}
+        <div class="empty-state">Loading enquiries…</div>
+      {:else if enquiries.length === 0}
+        <div class="empty-state">
+          <span class="empty-icon">✳</span>
+          <h2>No enquiries here yet</h2>
+          <p>New customer messages will appear here when they arrive.</p>
+        </div>
+      {:else}
+        <div class="enquiry-list">
+          {#each enquiries as enquiry (enquiry.id)}
+            <article class="enquiry-card">
+              <div class="card-top">
+                <div>
+                  <span class="enquiry-id">ENQ-{String(enquiry.id).padStart(4, '0')}</span>
+                  <h2>{enquiry.subject}</h2>
+                  <p class="client">{enquiry.name}{#if enquiry.company} <span>·</span> {enquiry.company}{/if}</p>
+                </div>
+                <span class:status-new={enquiry.status === 'new'} class:status-progress={enquiry.status === 'in_progress'} class:status-closed={enquiry.status === 'closed'} class="status-pill">
+                  {enquiry.status.replace('_', ' ')}
+                </span>
+              </div>
+              <p class="message">{enquiry.message}</p>
+              <div class="card-footer">
+                <div class="contact-meta">
+                  <a href={'mailto:' + enquiry.email}>{enquiry.email}</a>
+                  <span>{formatDate(enquiry.createdAt)}</span>
+                </div>
+                <label class="status-control">
+                  <span>Update status</span>
+                  <select
+                    aria-label={'Update status for enquiry ' + enquiry.id}
+                    value={enquiry.status}
+                    disabled={updatingID === enquiry.id}
+                    onchange={(event) => changeStatus(enquiry.id, event.currentTarget.value as Enquiry['status'])}
+                  >
+                    <option value="new">New</option>
+                    <option value="in_progress">In progress</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </label>
+              </div>
+            </article>
+          {/each}
+        </div>
+      {/if}
+    {/if}
+  </main>
+</div>
+
+<style>
+  :global(body) { margin: 0; background: #080d18; color: #f3f6fc; font-family: 'DM Sans', Arial, sans-serif; }
+  :global(*) { box-sizing: border-box; }
+  .admin-shell { min-height: 100vh; background: radial-gradient(ellipse at 80% 0%, rgba(45, 83, 139, .18), transparent 38%), #080d18; }
+  .admin-header { height: 82px; padding: 0 max(24px, calc((100vw - 1120px) / 2)); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(169,190,222,.12); }
+  .brand { display: inline-flex; align-items: center; gap: 12px; color: #f5f7fc; text-decoration: none; }
+  .brand-symbol { font: 800 28px/1 Manrope, Arial, sans-serif; letter-spacing: -.09em; }
+  .brand-symbol span { color: #65e4d0; }
+  .brand-name { font: 800 13px/1.1 Manrope, Arial, sans-serif; letter-spacing: .16em; }
+  .brand-name small { display: block; margin-top: 4px; color: #91a0b8; font-size: 9px; letter-spacing: .32em; }
+  .admin-main { width: min(920px, calc(100% - 40px)); margin: 0 auto; padding: 72px 0 100px; }
+  .login-panel { max-width: 440px; margin: 7vh auto; padding: 38px; border: 1px solid rgba(169,190,222,.15); border-radius: 18px; background: rgba(16,24,39,.9); box-shadow: 0 24px 80px rgba(0,0,0,.2); }
+  .eyebrow { color: #5eead4; font-size: 11px; font-weight: 800; letter-spacing: .2em; }
+  h1 { margin: 12px 0; font: 800 clamp(32px,5vw,48px)/1.08 Manrope, Arial, sans-serif; letter-spacing: -.05em; }
+  .intro { color: #9aa7bb; line-height: 1.7; }
+  form { display: grid; gap: 12px; margin-top: 28px; }
+  label { color: #cbd5e1; font-size: 13px; font-weight: 700; }
+  input, select { width: 100%; border: 1px solid rgba(169,190,222,.2); border-radius: 8px; padding: 12px 14px; color: #eef3fb; background: #0b1321; outline: none; }
+  input:focus, select:focus { border-color: #76a9ff; box-shadow: 0 0 0 3px rgba(118,169,255,.12); }
+  .primary-button, .quiet-button { border: 0; border-radius: 8px; padding: 12px 16px; font-weight: 800; cursor: pointer; }
+  .primary-button { margin-top: 8px; color: #07101e; background: #9bc0ff; }
+  .primary-button:disabled, .quiet-button:disabled { opacity: .55; cursor: not-allowed; }
+  .quiet-button { color: #dce6f6; border: 1px solid rgba(169,190,222,.18); background: rgba(255,255,255,.04); }
+  .security-note { margin: 20px 0 0; color: #75839a; font-size: 12px; line-height: 1.6; }
+  .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
+  .toolbar { display: flex; align-items: center; gap: 12px; margin: 34px 0 20px; padding: 14px; border: 1px solid rgba(169,190,222,.12); border-radius: 12px; background: rgba(16,24,39,.6); }
+  .toolbar select { width: auto; min-width: 160px; }
+  .count { margin-left: auto; color: #91a0b8; font-size: 13px; }
+  .enquiry-list { display: grid; gap: 14px; }
+  .enquiry-card { padding: 24px; border: 1px solid rgba(169,190,222,.14); border-radius: 14px; background: rgba(16,24,39,.82); }
+  .card-top, .card-footer { display: flex; justify-content: space-between; align-items: start; gap: 20px; }
+  .enquiry-id { color: #8292ab; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+  .enquiry-card h2 { margin: 7px 0 5px; font: 700 20px/1.3 Manrope, Arial, sans-serif; }
+  .client { margin: 0; color: #aebbd0; font-size: 13px; }
+  .client span { color: #64748b; padding: 0 4px; }
+  .status-pill { flex: 0 0 auto; padding: 7px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: capitalize; }
+  .status-new { color: #a5d0ff; background: rgba(59,130,246,.15); }
+  .status-progress { color: #fcd58b; background: rgba(245,158,11,.13); }
+  .status-closed { color: #7ce3c5; background: rgba(16,185,129,.13); }
+  .message { margin: 22px 0; color: #d0d9e8; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card-footer { align-items: end; padding-top: 17px; border-top: 1px solid rgba(169,190,222,.1); }
+  .contact-meta { display: grid; gap: 7px; color: #8292ab; font-size: 12px; }
+  .contact-meta a { color: #9bc0ff; text-decoration: none; }
+  .status-control { display: grid; gap: 6px; min-width: 150px; }
+  .status-control select { padding: 9px 10px; font-size: 12px; }
+  .empty-state { margin-top: 24px; padding: 64px 20px; text-align: center; border: 1px dashed rgba(169,190,222,.2); border-radius: 14px; color: #91a0b8; }
+  .empty-state h2 { margin: 12px 0 6px; color: #e8edf6; font: 700 20px Manrope, Arial, sans-serif; }
+  .empty-state p { margin: 0; font-size: 13px; }
+  .empty-icon { color: #5eead4; font-size: 28px; }
+  .feedback { padding: 12px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+  .error { color: #fecaca; background: rgba(185,28,28,.15); }
+  .success { color: #a7f3d0; background: rgba(5,150,105,.14); }
+  @media (max-width: 620px) {
+    .admin-header { height: 72px; padding: 0 20px; }
+    .admin-main { padding-top: 42px; }
+    .login-panel { margin: 4vh auto; padding: 26px 22px; }
+    .page-heading { align-items: start; flex-direction: column; }
+    .toolbar { flex-wrap: wrap; }
+    .toolbar select { flex: 1; }
+    .count { width: 100%; margin-left: 0; }
+    .card-top, .card-footer { flex-direction: column; align-items: stretch; }
+    .status-pill { align-self: start; }
+  }
+</style>
