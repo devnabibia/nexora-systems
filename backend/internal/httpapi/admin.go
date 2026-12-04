@@ -1,12 +1,12 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/devnabibia/nexora-systems/backend/internal/storage"
 )
@@ -19,44 +19,53 @@ type enquiryStore interface {
 
 func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
 	if h.adminToken == "" || h.store == nil {
-		writeJSON(w,http.StatusServiceUnavailable,map[string]string{"error":"Lead management is not configured."})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Lead management is not configured."})
 		return
 	}
-	provided := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"),"Bearer "))
-	if provided == "" || subtle.ConstantTimeCompare([]byte(provided),[]byte(h.adminToken)) != 1 {
-		writeJSON(w,http.StatusUnauthorized,map[string]string{"error":"Unauthorized"})
+	provided := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(h.adminToken)) != 1 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
 		return
 	}
+
 	switch r.Method {
 	case http.MethodGet:
 		status := strings.TrimSpace(r.URL.Query().Get("status"))
 		if status != "" && status != "new" && status != "in_progress" && status != "closed" {
-			writeJSON(w,http.StatusBadRequest,map[string]string{"error":"Invalid status filter"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid status filter"})
 			return
 		}
-		items, err := h.store.ListEnquiries(r.Context(),status,50)
-		if err != nil { h.logger.Error("list enquiries failed","error",err); writeJSON(w,http.StatusInternalServerError,map[string]string{"error":"Unable to load enquiries"}); return }
-		writeJSON(w,http.StatusOK,map[string]any{"data":items})
+		items, err := h.store.ListEnquiries(r.Context(), status, 50)
+		if err != nil {
+			h.logger.Error("list enquiries failed", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Unable to load enquiries"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"data": items})
 	case http.MethodPatch:
 		var input struct { Status string `json:"status"` }
-		if err := json.NewDecoder(http.MaxBytesReader(w,r.Body,1024)).Decode(&input); err != nil {
-			writeJSON(w,http.StatusBadRequest,map[string]string{"error":"Invalid status update"}); return
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid status update"})
+			return
 		}
 		if input.Status != "new" && input.Status != "in_progress" && input.Status != "closed" {
-			writeJSON(w,http.StatusUnprocessableEntity,map[string]string{"error":"Status must be new, in_progress or closed"}); return
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Status must be new, in_progress or closed"})
+			return
 		}
-		rawID := strings.TrimPrefix(r.URL.Path,"/api/v1/admin/enquiries/")
-		id, err := strconv.ParseInt(rawID,10,64)
-		if err != nil || id < 1 { writeJSON(w,http.StatusBadRequest,map[string]string{"error":"Invalid enquiry ID"}); return }
-		if err := h.store.UpdateEnquiryStatus(r.Context(),id,input.Status); err != nil {
-			h.logger.Error("update enquiry failed","error",err)
-			writeJSON(w,http.StatusNotFound,map[string]string{"error":"Enquiry not found"}); return
+		rawID := strings.TrimPrefix(r.URL.Path, "/api/v1/admin/enquiries/")
+		id, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil || id < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid enquiry ID"})
+			return
 		}
-		writeJSON(w,http.StatusOK,map[string]string{"message":"Enquiry status updated"})
+		if err := h.store.UpdateEnquiryStatus(r.Context(), id, input.Status); err != nil {
+			h.logger.Error("update enquiry failed", "error", err)
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "Enquiry not found"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"message": "Enquiry status updated"})
 	default:
-		w.Header().Set("Allow","GET, PATCH")
-		writeJSON(w,http.StatusMethodNotAllowed,map[string]string{"error":"Method not allowed"})
+		w.Header().Set("Allow", "GET, PATCH")
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Method not allowed"})
 	}
 }
-
-var _ = time.RFC3339
