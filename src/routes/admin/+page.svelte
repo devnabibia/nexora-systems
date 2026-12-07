@@ -16,11 +16,22 @@
   let token = $state('');
   let enquiries = $state<Enquiry[]>([]);
   let filter = $state('all');
+  let search = $state('');
   let loading = $state(false);
   let updatingID = $state<number | null>(null);
   let error = $state('');
   let notice = $state('');
   let authenticated = $state(false);
+
+  const visibleEnquiries = $derived(enquiries.filter((item) => {
+    const query = search.trim().toLowerCase();
+    return !query || [item.name, item.email, item.company ?? '', item.subject, item.message]
+      .some((value) => value.toLowerCase().includes(query));
+  }));
+
+  const newCount = $derived(enquiries.filter((item) => item.status === 'new').length);
+  const progressCount = $derived(enquiries.filter((item) => item.status === 'in_progress').length);
+  const closedCount = $derived(enquiries.filter((item) => item.status === 'closed').length);
 
   async function signIn(event: SubmitEvent) {
     event.preventDefault();
@@ -87,10 +98,20 @@
   }
 
   function formatDate(value: string) {
-    return new Intl.DateTimeFormat('en-KE', {
-      dateStyle: 'medium',
-      timeStyle: 'short'
-    }).format(new Date(value));
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date unavailable';
+    return new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
+  function exportCSV() {
+    const safeCell = (value: string) => {
+      const safe = value.length > 0 && ['=', '+', '-', '@', '\t', '\r'].includes(value[0]) ? "'" + value : value;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    };
+    const rows = [['ID','Name','Email','Company','Subject','Status','Created','Message'], ...visibleEnquiries.map((item) => [String(item.id),item.name,item.email,item.company ?? '',item.subject,item.status,item.createdAt,item.message])];
+    const csv = rows.map((row) => row.map(safeCell).join(',')).join('\\r\\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'nexora-enquiries.csv'; link.click(); URL.revokeObjectURL(url);
   }
 </script>
 
@@ -137,15 +158,30 @@
         <button class="quiet-button" onclick={loadEnquiries} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
       </div>
 
+      <section class="status-summary" aria-label="Enquiry status summary">
+        <article><span>New</span><strong>{newCount}</strong></article>
+        <article><span>In progress</span><strong>{progressCount}</strong></article>
+        <article><span>Closed</span><strong>{closedCount}</strong></article>
+      </section>
+
+      <section class="status-summary" aria-label="Enquiry status summary">
+        <article><span>New</span><strong>{newCount}</strong></article>
+        <article><span>In progress</span><strong>{progressCount}</strong></article>
+        <article><span>Closed</span><strong>{closedCount}</strong></article>
+      </section>
+
       <div class="toolbar">
-        <label for="status-filter">Show</label>
+        <label for="enquiry-search">Search</label>
+        <input id="enquiry-search" class="search-input" type="search" bind:value={search} placeholder="Name, email, company, subject or message…" />
+        <label for="status-filter">Status</label>
         <select id="status-filter" bind:value={filter} onchange={loadEnquiries}>
           <option value="all">All enquiries</option>
           <option value="new">New</option>
           <option value="in_progress">In progress</option>
           <option value="closed">Closed</option>
         </select>
-        <span class="count">{enquiries.length} {enquiries.length === 1 ? 'enquiry' : 'enquiries'}</span>
+        <span class="count">{visibleEnquiries.length} of {enquiries.length}</span>
+        <button class="quiet-button export-button" onclick={exportCSV} disabled={visibleEnquiries.length === 0}>↓ Export CSV</button>
       </div>
 
       {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
@@ -153,15 +189,15 @@
 
       {#if loading && enquiries.length === 0}
         <div class="empty-state">Loading enquiries…</div>
-      {:else if enquiries.length === 0}
+      {:else if visibleEnquiries.length === 0}
         <div class="empty-state">
           <span class="empty-icon">✳</span>
           <h2>No enquiries here yet</h2>
-          <p>New customer messages will appear here when they arrive.</p>
+          <p>{enquiries.length === 0 ? 'New customer messages will appear here when they arrive.' : 'Try a different search or status filter.'}</p>
         </div>
       {:else}
         <div class="enquiry-list">
-          {#each enquiries as enquiry (enquiry.id)}
+          {#each visibleEnquiries as enquiry (enquiry.id)}
             <article class="enquiry-card">
               <div class="card-top">
                 <div>
@@ -226,8 +262,8 @@
   .quiet-button { color: #dce6f6; border: 1px solid rgba(169,190,222,.18); background: rgba(255,255,255,.04); }
   .security-note { margin: 20px 0 0; color: #75839a; font-size: 12px; line-height: 1.6; }
   .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
-  .toolbar { display: flex; align-items: center; gap: 12px; margin: 34px 0 20px; padding: 14px; border: 1px solid rgba(169,190,222,.12); border-radius: 12px; background: rgba(16,24,39,.6); }
-  .toolbar select { width: auto; min-width: 160px; }
+  .status-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 30px 0 0; }\n  .status-summary article { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border: 1px solid rgba(169,190,222,.12); border-radius: 10px; background: rgba(16,24,39,.62); }\n  .status-summary span { color: #91a0b8; font-size: 12px; }\n  .status-summary strong { font: 800 22px Manrope, Arial, sans-serif; }\n  .toolbar { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; padding: 14px; border: 1px solid rgba(169,190,222,.12); border-radius: 12px; background: rgba(16,24,39,.6); }
+  .toolbar select { width: auto; min-width: 145px; }\n  .toolbar .search-input { flex: 1; min-width: 170px; }\n  .toolbar .search-label { white-space: nowrap; }\n  .export-button { white-space: nowrap; }
   .count { margin-left: auto; color: #91a0b8; font-size: 13px; }
   .enquiry-list { display: grid; gap: 14px; }
   .enquiry-card { padding: 24px; border: 1px solid rgba(169,190,222,.14); border-radius: 14px; background: rgba(16,24,39,.82); }
@@ -258,9 +294,13 @@
     .admin-main { padding-top: 42px; }
     .login-panel { margin: 4vh auto; padding: 26px 22px; }
     .page-heading { align-items: start; flex-direction: column; }
+    .status-summary { gap: 7px; }
+    .status-summary article { padding: 12px; align-items: flex-start; flex-direction: column; gap: 5px; }
     .toolbar { flex-wrap: wrap; }
+    .toolbar .search-input { flex-basis: 100%; order: 2; }
     .toolbar select { flex: 1; }
-    .count { width: 100%; margin-left: 0; }
+    .count { margin-left: auto; }
+    .export-button { width: 100%; }
     .card-top, .card-footer { flex-direction: column; align-items: stretch; }
     .status-pill { align-self: start; }
   }
