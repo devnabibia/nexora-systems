@@ -4,8 +4,11 @@
   type EnquiryNote = { id: number; enquiryId: number; note: string; createdAt: string };
   type EnquiryReminder = { id: number; enquiryId: number; title: string; dueAt: string; completed: boolean; createdAt: string };
 
+  type Client = { id: number; name: string; email: string; company?: string; createdAt: string; enquiryCount: number };
+
   type Enquiry = {
     id: number;
+    clientId?: number;
     name: string;
     email: string;
     company?: string;
@@ -18,6 +21,9 @@
   let tokenDraft = $state('');
   let token = $state('');
   let enquiries = $state<Enquiry[]>([]);
+  let clients = $state<Client[]>([]);
+  let showClients = $state(false);
+  let convertingID = $state<number | null>(null);
   let filter = $state('all');
   let search = $state('');
   let loading = $state(false);
@@ -74,6 +80,30 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function loadClients() {
+    try {
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/clients', { headers: { Authorization: 'Bearer ' + token } });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not load clients.');
+      clients = Array.isArray(payload.data) ? payload.data : [];
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not load clients.'; }
+  }
+
+  async function convertToClient(enquiry: Enquiry) {
+    convertingID = enquiry.id; error = ''; notice = '';
+    try {
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + enquiry.id + '/convert', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + token }
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not convert this enquiry.');
+      enquiries = enquiries.map((item) => item.id === enquiry.id ? { ...item, clientId: payload.data.id } : item);
+      await loadClients();
+      notice = enquiry.name + ' is now in your client directory.';
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not convert enquiry.'; }
+    finally { convertingID = null; }
   }
 
   async function changeStatus(id: number, status: Enquiry['status']) {
@@ -164,6 +194,8 @@
     token = '';
     tokenDraft = '';
     enquiries = [];
+    clients = [];
+    showClients = false;
     notesByEnquiry = {};
     remindersByEnquiry = {};
     reminderTitles = {};
@@ -230,18 +262,39 @@
       <div class="page-heading">
         <div>
           <p class="eyebrow">CUSTOMER RELATIONSHIPS</p>
-          <h1>Enquiries</h1>
-          <p class="intro">Review incoming requests and keep each conversation moving.</p>
+          <h1>{showClients ? 'Clients' : 'Enquiries'}</h1>
+          <p class="intro">{showClients ? 'A directory of customers converted from your enquiries.' : 'Review incoming requests and keep each conversation moving.'}</p>
         </div>
-        <button class="quiet-button" onclick={loadEnquiries} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
+        <div class="heading-actions">
+          <button class="quiet-button" onclick={() => { showClients = !showClients; if (showClients) loadClients(); else loadEnquiries(); }}>{showClients ? 'View enquiries' : 'Client directory (' + clients.length + ')'}</button>
+          <button class="quiet-button" onclick={showClients ? loadClients : loadEnquiries} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
+        </div>
       </div>
 
+      {#if !showClients}
       <section class="status-summary" aria-label="Enquiry status summary">
         <article><span>New</span><strong>{newCount}</strong></article>
         <article><span>In progress</span><strong>{progressCount}</strong></article>
         <article><span>Closed</span><strong>{closedCount}</strong></article>
       </section>
 
+      {/if}
+      {#if showClients}
+        <section class="client-directory">
+          {#if clients.length === 0}
+            <div class="empty-state"><h2>No clients yet</h2><p>Convert a qualified enquiry to create the first client record.</p></div>
+          {:else}
+            <div class="client-list">
+              {#each clients as client (client.id)}
+                <article class="client-card">
+                  <div><h2>{client.name}</h2><p>{client.company || 'Individual client'}</p><a href={'mailto:' + client.email}>{client.email}</a></div>
+                  <span>{client.enquiryCount} {client.enquiryCount === 1 ? 'enquiry' : 'enquiries'}</span>
+                </article>
+              {/each}
+            </div>
+          {/if}
+        </section>
+      {:else}
       <div class="toolbar">
         <label for="enquiry-search">Search</label>
         <input id="enquiry-search" class="search-input" type="search" bind:value={search} placeholder="Name, email, company, subject or message…" />
@@ -302,6 +355,15 @@
                 </label>
               </div>
               <div class="notes-toggle-row">
+                {#if enquiry.clientId}
+                  <span class="converted-label">✓ Client record created</span>
+                {:else}
+                  <button class="notes-toggle" type="button" onclick={() => convertToClient(enquiry)} disabled={convertingID === enquiry.id}>
+                    {convertingID === enquiry.id ? 'Converting…' : 'Convert to client'}
+                  </button>
+                {/if}
+              </div>
+              <div class="notes-toggle-row">
                 <button class="notes-toggle" type="button" onclick={() => toggleNotes(enquiry.id)}>
                   {expandedNotesID === enquiry.id ? 'Hide follow-up notes' : 'Follow-up notes'}
                   <span>{notesByEnquiry[enquiry.id]?.length ?? ''}</span>
@@ -360,6 +422,7 @@
           {/each}
         </div>
       {/if}
+      {/if}
     {/if}
   </main>
 </div>
@@ -409,6 +472,13 @@
   .contact-meta a { color: #9bc0ff; text-decoration: none; }
   .status-control { display: grid; gap: 6px; min-width: 150px; }
   .status-control select { padding: 9px 10px; font-size: 12px; }
+  .heading-actions { display:flex; gap:10px; flex-wrap:wrap; }
+  .client-list { display:grid; gap:14px; }
+  .client-card { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  .client-card h2 { margin:0 0 5px; font-size:1.05rem; }
+  .client-card p { margin:0 0 5px; color:var(--muted); }
+  .client-card a { color:var(--accent); }
+  .client-card > span, .converted-label { color:var(--muted); font-size:.85rem; }
   .notes-toggle-row { margin-top: 16px; padding-top: 13px; border-top: 1px solid rgba(169,190,222,.1); }
   .notes-toggle { padding: 0; border: 0; background: transparent; color: #9bc0ff; font: 700 12px 'DM Sans', Arial, sans-serif; cursor: pointer; }
   .notes-toggle span { color: #7f91aa; margin-left: 6px; }
