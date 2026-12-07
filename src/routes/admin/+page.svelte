@@ -334,10 +334,12 @@
                     <div class="reminder-section">
                       <div class="reminder-heading"><strong>Follow-up reminders</strong><span>Plan your next action</span></div>
                       <form class="reminder-form" onsubmit={(event) => { event.preventDefault(); addReminder(enquiry.id); }}>
-                        <label for={'reminder-title-' + enquiry.id}>Reminder</label>
-                        <input id={'reminder-title-' + enquiry.id} bind:value={reminderTitles[enquiry.id]} maxlength="160" placeholder="e.g. Send project proposal" required />
-                        <label for={'reminder-date-' + enquiry.id}>Due date and time</label>
-                        <input id={'reminder-date-' + enquiry.id} type="datetime-local" bind:value={reminderDueDates[enquiry.id]} required />
+                        <label for={'reminder-title-' + enquiry.id}>Reminder
+                          <input id={'reminder-title-' + enquiry.id} bind:value={reminderTitles[enquiry.id]} maxlength="160" placeholder="e.g. Send project proposal" required />
+                        </label>
+                        <label for={'reminder-date-' + enquiry.id}>Due date and time
+                          <input id={'reminder-date-' + enquiry.id} type="datetime-local" bind:value={reminderDueDates[enquiry.id]} required />
+                        </label>
                         <button class="primary-button" type="submit" disabled={savingReminderID === enquiry.id || !(reminderTitles[enquiry.id] ?? '').trim() || !reminderDueDates[enquiry.id]}>
                           {savingReminderID === enquiry.id ? 'Saving…' : 'Add reminder'}
                         </button>
@@ -426,9 +428,9 @@
   .reminder-heading strong { color: #e7edf8; font-size: 13px; }
   .reminder-heading span { color: #8292ab; font-size: 11px; }
   .reminder-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin: 0; }
-  .reminder-form label { grid-row: 1; color: #9aa9bf; font-size: 11px; }
+  .reminder-form label { display: grid; gap: 6px; color: #9aa9bf; font-size: 11px; }
   .reminder-form input { min-width: 0; width: 100%; padding: 10px; border: 1px solid rgba(169,190,222,.2); border-radius: 8px; color: #eef3fb; background: #0b1321; font: inherit; font-size: 12px; }
-  .reminder-form button { margin: 0; padding: 10px 12px; white-space: nowrap; }
+  .reminder-form button { align-self: end; margin: 0; padding: 10px 12px; white-space: nowrap; }
   .reminder-list { display: grid; gap: 8px; margin-top: 12px; }
   .reminder-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border-radius: 8px; background: rgba(255,255,255,.035); border-left: 2px solid #6e94c8; }
   .reminder-item.overdue { border-left-color: #ef8b82; }
@@ -436,7 +438,7 @@
   .reminder-item strong { display: block; color: #dce5f2; font-size: 12px; }
   .reminder-item time { display: block; margin-top: 4px; color: #8292ab; font-size: 10px; }
   .reminder-complete { border: 1px solid rgba(169,190,222,.2); border-radius: 7px; padding: 7px 9px; color: #bcd1ef; background: transparent; font-size: 10px; cursor: pointer; }
-  @media (max-width: 620px) { .reminder-form { grid-template-columns: 1fr; } .reminder-form label { grid-row: auto; } }
+  @media (max-width: 620px) { .reminder-form { grid-template-columns: 1fr; } }
   .empty-state { margin-top: 24px; padding: 64px 20px; text-align: center; border: 1px dashed rgba(169,190,222,.2); border-radius: 14px; color: #91a0b8; }
   .empty-state h2 { margin: 12px 0 6px; color: #e8edf6; font: 700 20px Manrope, Arial, sans-serif; }
   .empty-state p { margin: 0; font-size: 13px; }
