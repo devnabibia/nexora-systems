@@ -20,6 +20,7 @@ type Enquiry struct {
 	Message   string    `json:"message"`
 	Status    string    `json:"status"`
 	CreatedAt time.Time `json:"createdAt"`
+	ClientID *int64 `json:"clientId,omitempty"`
 }
 
 type EnquiryNote struct {
@@ -109,7 +110,7 @@ func (p *Postgres) CreateEnquiry(ctx context.Context, e Enquiry) (int64, error) 
 
 func (p *Postgres) ListEnquiries(ctx context.Context, status string, limit int) ([]Enquiry, error) {
 	if limit < 1 || limit > 100 { limit = 50 }
-	query := `SELECT id,name,email,company,subject,message,status,created_at FROM nexora_enquiries`
+	query := `SELECT id,name,email,company,subject,message,status,created_at,client_id FROM nexora_enquiries`
 	args := []any{}
 	if status != "" { query += " WHERE status = $1"; args = append(args,status) }
 	query += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d",len(args)+1)
@@ -120,7 +121,7 @@ func (p *Postgres) ListEnquiries(ctx context.Context, status string, limit int) 
 	items := make([]Enquiry,0)
 	for rows.Next() {
 		var e Enquiry
-		if err := rows.Scan(&e.ID,&e.Name,&e.Email,&e.Company,&e.Subject,&e.Message,&e.Status,&e.CreatedAt); err != nil { return nil,err }
+		if err := rows.Scan(&e.ID,&e.Name,&e.Email,&e.Company,&e.Subject,&e.Message,&e.Status,&e.CreatedAt,&e.ClientID); err != nil { return nil,err }
 		items = append(items,e)
 	}
 	return items, rows.Err()
