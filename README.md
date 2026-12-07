@@ -4,7 +4,7 @@ Nexora Systems is a technology company website and private enquiry workspace. Th
 
 ## Technology
 
-- **Frontend:** SvelteKit, Svelte 5, TypeScript, Vite
+- **Frontend:** SvelteKit, Svelte 5, React 18, TypeScript, Vite
 - **Frontend services offered:** React, TypeScript, JavaScript, SvelteKit, HTML and CSS
 - **Backend:** Go HTTP API
 - **Data:** PostgreSQL
@@ -16,6 +16,7 @@ React and TypeScript are part of Nexora's client-facing engineering capabilities
 
 - Responsive company website, services and featured product portfolio.
 - Technology page describing frontend, backend and infrastructure capabilities.
+- React + TypeScript project planner for preparing an initial project brief, with scope, budget and timeline selections.
 - Contact form backed by the Go API.
 - Private admin enquiry manager with status updates.
 - Workspace overview with live enquiry KPIs, status breakdown, search, filtering and CSV export.
@@ -26,6 +27,7 @@ React and TypeScript are part of Nexora's client-facing engineering capabilities
 
 - `/` — public company website
 - `/technology` — engineering technology stack
+- `/project-planner` — interactive project discovery brief (React + TypeScript)
 - `/admin` — enquiry management
 - `/dashboard` — private business overview
 

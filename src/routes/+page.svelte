@@ -128,6 +128,7 @@
       <a href="#products" onclick={() => menuOpen = false}>Our work</a>
       <a href="#about" onclick={() => menuOpen = false}>About</a>
       <a href="/technology" onclick={() => menuOpen = false}>Technology</a>
+      <a href="/project-planner" onclick={() => menuOpen = false}>Plan a project</a>
       <a class="nav-contact" href="#contact" onclick={() => menuOpen = false}>Let's talk <span>↗</span></a>
     </nav>
   </div>
