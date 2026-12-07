@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/devnabibia/nexora-systems/backend/internal/storage"
 )
@@ -18,6 +19,9 @@ type enquiryStore interface {
 	UpdateEnquiryStatus(ctx context.Context, id int64, status string) error
 	AddEnquiryNote(ctx context.Context, enquiryID int64, note string) (storage.EnquiryNote, error)
 	ListEnquiryNotes(ctx context.Context, enquiryID int64) ([]storage.EnquiryNote, error)
+	AddEnquiryReminder(ctx context.Context, enquiryID int64, title string, dueAt time.Time) (storage.EnquiryReminder, error)
+	ListEnquiryReminders(ctx context.Context, enquiryID int64) ([]storage.EnquiryReminder, error)
+	SetEnquiryReminderCompleted(ctx context.Context, enquiryID, reminderID int64, completed bool) error
 }
 
 func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
@@ -33,6 +37,46 @@ func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
 
 	rawPath := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/admin/enquiries"), "/")
 	parts := strings.Split(rawPath, "/")
+	if len(parts) >= 2 && parts[1] == "reminders" {
+		id, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil || id < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid enquiry ID"})
+			return
+		}
+		if len(parts) == 2 {
+			switch r.Method {
+			case http.MethodGet:
+				items, err := h.store.ListEnquiryReminders(r.Context(), id)
+				if err != nil { h.logger.Error("list reminders failed", "error", err); writeJSON(w,http.StatusNotFound,map[string]string{"error":"Enquiry not found"}); return }
+				writeJSON(w,http.StatusOK,map[string]any{"data":items})
+			case http.MethodPost:
+				var input struct { Title string `json:"title"`; DueAt string `json:"dueAt"` }
+				decoder := json.NewDecoder(http.MaxBytesReader(w,r.Body,2048)); decoder.DisallowUnknownFields()
+				if err := decoder.Decode(&input); err != nil { writeJSON(w,http.StatusBadRequest,map[string]string{"error":"Submit a valid reminder"}); return }
+				input.Title = strings.TrimSpace(input.Title)
+				dueAt, parseErr := time.Parse(time.RFC3339,input.DueAt)
+				if parseErr != nil || input.Title == "" || len(input.Title) > 160 { writeJSON(w,http.StatusUnprocessableEntity,map[string]string{"error":"Provide a title (1–160 characters) and a valid due date"}); return }
+				item, err := h.store.AddEnquiryReminder(r.Context(),id,input.Title,dueAt)
+				if err != nil { h.logger.Error("add reminder failed", "error",err); writeJSON(w,http.StatusNotFound,map[string]string{"error":"Enquiry not found"}); return }
+				writeJSON(w,http.StatusCreated,map[string]any{"data":item})
+			default:
+				w.Header().Set("Allow","GET, POST"); writeJSON(w,http.StatusMethodNotAllowed,map[string]string{"error":"Method not allowed"})
+			}
+			return
+		}
+		if len(parts) == 3 && r.Method == http.MethodPatch {
+			reminderID, parseErr := strconv.ParseInt(parts[2],10,64)
+			if parseErr != nil || reminderID < 1 { writeJSON(w,http.StatusBadRequest,map[string]string{"error":"Invalid reminder ID"}); return }
+			var input struct { Completed *bool `json:"completed"` }
+			decoder := json.NewDecoder(http.MaxBytesReader(w,r.Body,1024)); decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&input); err != nil || input.Completed == nil { writeJSON(w,http.StatusBadRequest,map[string]string{"error":"Provide a completed boolean"}); return }
+			if err := h.store.SetEnquiryReminderCompleted(r.Context(),id,reminderID,*input.Completed); err != nil { writeJSON(w,http.StatusNotFound,map[string]string{"error":"Reminder not found"}); return }
+			writeJSON(w,http.StatusOK,map[string]string{"message":"Reminder updated"})
+			return
+		}
+		writeJSON(w,http.StatusNotFound,map[string]string{"error":"Reminder route not found"})
+		return
+	}
 	if len(parts) == 2 && parts[1] == "notes" {
 		id, err := strconv.ParseInt(parts[0], 10, 64)
 		if err != nil || id < 1 {
