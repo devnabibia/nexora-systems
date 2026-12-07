@@ -1,12 +1,35 @@
 # Nexora Systems
 
-Company website for Nexora Systems — Engineering What's Next.
+Nexora Systems is a technology company website and private enquiry workspace. The platform showcases software engineering services and selected products, captures customer enquiries, and provides a protected lead-management dashboard.
 
-## Stack
-- SvelteKit
-- Svelte 5
-- TypeScript
-- Vite
+## Technology
+
+- **Frontend:** SvelteKit, Svelte 5, TypeScript, Vite
+- **Frontend services offered:** React, TypeScript, JavaScript, SvelteKit, HTML and CSS
+- **Backend:** Go HTTP API
+- **Data:** PostgreSQL
+- **Delivery:** Render, Vercel, GitHub Actions
+
+React and TypeScript are part of Nexora's client-facing engineering capabilities. The current website application itself is built with SvelteKit and TypeScript.
+
+## Features
+
+- Responsive company website, services and featured product portfolio.
+- Technology page describing frontend, backend and infrastructure capabilities.
+- Contact form backed by the Go API.
+- Private admin enquiry manager with status updates.
+- Workspace overview with live enquiry KPIs, status breakdown, search, filtering and CSV export.
+- PostgreSQL enquiry persistence and optional Resend email delivery.
+- Bearer-token protected admin endpoints, request validation, CORS configuration, health checks and graceful shutdown.
+
+## Routes
+
+- `/` — public company website
+- `/technology` — engineering technology stack
+- `/admin` — enquiry management
+- `/dashboard` — private business overview
+
+The dashboard and admin page require a configured admin token and a working PostgreSQL-backed API. Dashboard metrics reflect the latest 50 enquiries returned by the API, not lifetime business totals.
 
 ## Local development
 
@@ -15,36 +38,49 @@ npm install
 npm run dev
 ```
 
-## Production build
+## Validation
 
 ```bash
 npm run check
 npm run build
+cd backend && go test ./... && go vet ./...
 ```
 
-## Deployment
-The project is ready to connect to Vercel. Import this repository and use the project root as the application root. Vercel should detect SvelteKit automatically.
+## Go API
 
-## Contact
-Email: nangendodennis@gmail.com
+- `GET /healthz`
+- `GET /api/v1/services`
+- `GET /api/v1/projects`
+- `POST /api/v1/contact`
+- `GET /api/v1/admin/enquiries` (Bearer token)
+- `PATCH /api/v1/admin/enquiries/{id}` (Bearer token)
 
-## Brand
-Nexora Systems builds custom software, digital products, cloud solutions and technology systems.
-
-
-## Go backend API
-
-The repository also includes a Go HTTP API in `backend/`.
-
-- `GET /healthz` — health check.
-- `GET /api/v1/services` — company services.
-- `GET /api/v1/projects` — featured projects.
-
-Run it locally with:
+Run locally:
 
 ```bash
 cd backend
 go run ./cmd/api
 ```
 
-The API is configured for Render through the root `render.yaml` Blueprint. Set `CORS_ALLOWED_ORIGINS` to the deployed website origin before production use. See [backend/README.md](backend/README.md) for details.
+## Deployment
+
+### Frontend
+Import the repository into Vercel with the repository root as the project root. Vercel should detect SvelteKit.
+
+### Backend
+The root `render.yaml` configures the Go API for Render. Configure the following environment variables in Render:
+
+- `CORS_ALLOWED_ORIGINS`: exact production frontend origin(s), comma-separated.
+- `DATABASE_URL`: PostgreSQL connection URL.
+- `ADMIN_API_TOKEN`: long, random secret.
+- `RESEND_API_KEY`, `RESEND_FROM`, `CONTACT_TO`: optional email delivery settings.
+
+Do not commit production secrets. Avoid wildcard CORS in production. The admin token is held in browser memory and should only be entered over HTTPS.
+
+## Contact
+
+Email: nangendodennis@gmail.com
+
+## Brand
+
+**Nexora Systems — Engineering what's next.** We build custom software, digital products, cloud solutions and technology systems.
