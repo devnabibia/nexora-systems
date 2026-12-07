@@ -20,7 +20,7 @@ React and TypeScript are part of Nexora's client-facing engineering capabilities
 - Contact form backed by the Go API.
 - Private admin enquiry manager with status updates, persistent internal follow-up notes and due-date reminders.
 - Per-enquiry note history for recording calls, customer updates and next steps.
-- Follow-up reminders with due dates, overdue highlighting and completion tracking.
+- Follow-up reminders with due dates, overdue highlighting and completion tracking. Reminder API timestamps use RFC3339.
 - Workspace overview with live enquiry KPIs, status breakdown, search, filtering and CSV export.
 - PostgreSQL enquiry persistence and optional Resend email delivery.
 - Bearer-token protected admin endpoints, request validation, CORS configuration, health checks and graceful shutdown.
