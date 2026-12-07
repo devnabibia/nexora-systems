@@ -2,6 +2,7 @@
   const API_BASE_URL = 'https://nexora-api-7p2e.onrender.com';
 
   type EnquiryNote = { id: number; enquiryId: number; note: string; createdAt: string };
+  type EnquiryReminder = { id: number; enquiryId: number; title: string; dueAt: string; completed: boolean; createdAt: string };
 
   type Enquiry = {
     id: number;
@@ -29,6 +30,10 @@
   let savingNoteID = $state<number | null>(null);
   let notesByEnquiry = $state<Record<number, EnquiryNote[]>>({});
   let noteDrafts = $state<Record<number, string>>({});
+  let remindersByEnquiry = $state<Record<number, EnquiryReminder[]>>({});
+  let reminderTitles = $state<Record<number, string>>({});
+  let reminderDueDates = $state<Record<number, string>>({});
+  let savingReminderID = $state<number | null>(null);
 
   const visibleEnquiries = $derived(enquiries.filter((item) => {
     const query = search.trim().toLowerCase();
@@ -98,13 +103,17 @@
   async function toggleNotes(id: number) {
     if (expandedNotesID === id) { expandedNotesID = null; return; }
     expandedNotesID = id;
-    if (notesByEnquiry[id]) return;
+    if (notesByEnquiry[id] && remindersByEnquiry[id]) return;
     loadingNotesID = id;
     try {
       const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + id + '/notes', { headers: { Authorization: 'Bearer ' + token } });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? 'Could not load follow-up notes.');
       notesByEnquiry[id] = Array.isArray(payload.data) ? payload.data : [];
+      const reminderResponse = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + id + '/reminders', { headers: { Authorization: 'Bearer ' + token } });
+      const reminderPayload = await reminderResponse.json();
+      if (!reminderResponse.ok) throw new Error(reminderPayload.error ?? 'Could not load reminders.');
+      remindersByEnquiry[id] = Array.isArray(reminderPayload.data) ? reminderPayload.data : [];
     } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not load follow-up notes.'; }
     finally { loadingNotesID = null; }
   }
@@ -122,11 +131,39 @@
     } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not save this note.'; }
     finally { savingNoteID = null; }
   }
+  async function addReminder(id: number) {
+    const title = (reminderTitles[id] ?? '').trim();
+    const dueValue = reminderDueDates[id] ?? '';
+    if (!title || !dueValue || title.length > 160) return;
+    savingReminderID = id; error = '';
+    try {
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + id + '/reminders', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ title, dueAt: new Date(dueValue).toISOString() }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not save reminder.');
+      remindersByEnquiry[id] = [...(remindersByEnquiry[id] ?? []), payload.data as EnquiryReminder].sort((a,b) => a.dueAt.localeCompare(b.dueAt));
+      reminderTitles[id] = ''; reminderDueDates[id] = ''; notice = 'Follow-up reminder saved.';
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not save reminder.'; }
+    finally { savingReminderID = null; }
+  }
+
+  async function completeReminder(enquiryID: number, reminder: EnquiryReminder) {
+    const completed = !reminder.completed;
+    try {
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + enquiryID + '/reminders/' + reminder.id, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ completed }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not update reminder.');
+      remindersByEnquiry[enquiryID] = (remindersByEnquiry[enquiryID] ?? []).map((item) => item.id === reminder.id ? { ...item, completed } : item);
+      notice = completed ? 'Reminder marked complete.' : 'Reminder reopened.';
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not update reminder.'; }
+  }
   function signOut() {
     token = '';
     tokenDraft = '';
     enquiries = [];
     notesByEnquiry = {};
+    remindersByEnquiry = {};
+    reminderTitles = {};
+    reminderDueDates = {};
     noteDrafts = {};
     expandedNotesID = null;
     authenticated = false;
@@ -294,6 +331,28 @@
                         <p class="notes-empty">No follow-up notes yet.</p>
                       {/each}
                     </div>
+                    <div class="reminder-section">
+                      <div class="reminder-heading"><strong>Follow-up reminders</strong><span>Plan your next action</span></div>
+                      <form class="reminder-form" onsubmit={(event) => { event.preventDefault(); addReminder(enquiry.id); }}>
+                        <label for={'reminder-title-' + enquiry.id}>Reminder</label>
+                        <input id={'reminder-title-' + enquiry.id} bind:value={reminderTitles[enquiry.id]} maxlength="160" placeholder="e.g. Send project proposal" required />
+                        <label for={'reminder-date-' + enquiry.id}>Due date and time</label>
+                        <input id={'reminder-date-' + enquiry.id} type="datetime-local" bind:value={reminderDueDates[enquiry.id]} required />
+                        <button class="primary-button" type="submit" disabled={savingReminderID === enquiry.id || !(reminderTitles[enquiry.id] ?? '').trim() || !reminderDueDates[enquiry.id]}>
+                          {savingReminderID === enquiry.id ? 'Saving…' : 'Add reminder'}
+                        </button>
+                      </form>
+                      <div class="reminder-list">
+                        {#each remindersByEnquiry[enquiry.id] ?? [] as reminder (reminder.id)}
+                          <div class:overdue={!reminder.completed && new Date(reminder.dueAt).getTime() < Date.now()} class:completed={reminder.completed} class="reminder-item">
+                            <div><strong>{reminder.title}</strong><time>{formatDate(reminder.dueAt)}</time></div>
+                            <button class="reminder-complete" type="button" onclick={() => completeReminder(enquiry.id, reminder)}>{reminder.completed ? 'Reopen' : 'Mark done'}</button>
+                          </div>
+                        {:else}
+                          <p class="notes-empty">No reminders scheduled.</p>
+                        {/each}
+                      </div>
+                    </div>
                   {/if}
                 </section>
               {/if}
@@ -362,6 +421,22 @@
   .note-item { padding: 12px; border-radius: 8px; background: rgba(255,255,255,.035); }
   .note-item p { margin: 0; color: #cbd5e1; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .note-item time, .notes-empty { display: block; margin-top: 8px; color: #8292ab; font-size: 11px; }
+  .reminder-section { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(169,190,222,.12); }
+  .reminder-heading { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 12px; }
+  .reminder-heading strong { color: #e7edf8; font-size: 13px; }
+  .reminder-heading span { color: #8292ab; font-size: 11px; }
+  .reminder-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin: 0; }
+  .reminder-form label { grid-row: 1; color: #9aa9bf; font-size: 11px; }
+  .reminder-form input { min-width: 0; width: 100%; padding: 10px; border: 1px solid rgba(169,190,222,.2); border-radius: 8px; color: #eef3fb; background: #0b1321; font: inherit; font-size: 12px; }
+  .reminder-form button { margin: 0; padding: 10px 12px; white-space: nowrap; }
+  .reminder-list { display: grid; gap: 8px; margin-top: 12px; }
+  .reminder-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border-radius: 8px; background: rgba(255,255,255,.035); border-left: 2px solid #6e94c8; }
+  .reminder-item.overdue { border-left-color: #ef8b82; }
+  .reminder-item.completed { opacity: .58; border-left-color: #70b99b; }
+  .reminder-item strong { display: block; color: #dce5f2; font-size: 12px; }
+  .reminder-item time { display: block; margin-top: 4px; color: #8292ab; font-size: 10px; }
+  .reminder-complete { border: 1px solid rgba(169,190,222,.2); border-radius: 7px; padding: 7px 9px; color: #bcd1ef; background: transparent; font-size: 10px; cursor: pointer; }
+  @media (max-width: 620px) { .reminder-form { grid-template-columns: 1fr; } .reminder-form label { grid-row: auto; } }
   .empty-state { margin-top: 24px; padding: 64px 20px; text-align: center; border: 1px dashed rgba(169,190,222,.2); border-radius: 14px; color: #91a0b8; }
   .empty-state h2 { margin: 12px 0 6px; color: #e8edf6; font: 700 20px Manrope, Arial, sans-serif; }
   .empty-state p { margin: 0; font-size: 13px; }
