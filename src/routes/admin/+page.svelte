@@ -16,11 +16,22 @@
   let token = $state('');
   let enquiries = $state<Enquiry[]>([]);
   let filter = $state('all');
+  let search = $state('');
   let loading = $state(false);
   let updatingID = $state<number | null>(null);
   let error = $state('');
   let notice = $state('');
   let authenticated = $state(false);
+
+  const visibleEnquiries = $derived(enquiries.filter((item) => {
+    const query = search.trim().toLowerCase();
+    return !query || [item.name, item.email, item.company ?? '', item.subject, item.message]
+      .some((value) => value.toLowerCase().includes(query));
+  }));
+
+  const newCount = $derived(enquiries.filter((item) => item.status === 'new').length);
+  const progressCount = $derived(enquiries.filter((item) => item.status === 'in_progress').length);
+  const closedCount = $derived(enquiries.filter((item) => item.status === 'closed').length);
 
   async function signIn(event: SubmitEvent) {
     event.preventDefault();
@@ -153,15 +164,15 @@
 
       {#if loading && enquiries.length === 0}
         <div class="empty-state">Loading enquiries…</div>
-      {:else if enquiries.length === 0}
+      {:else if visibleEnquiries.length === 0}
         <div class="empty-state">
           <span class="empty-icon">✳</span>
           <h2>No enquiries here yet</h2>
-          <p>New customer messages will appear here when they arrive.</p>
+          <p>{enquiries.length === 0 ? 'New customer messages will appear here when they arrive.' : 'Try a different search or status filter.'}</p>
         </div>
       {:else}
         <div class="enquiry-list">
-          {#each enquiries as enquiry (enquiry.id)}
+          {#each visibleEnquiries as enquiry (enquiry.id)}
             <article class="enquiry-card">
               <div class="card-top">
                 <div>
@@ -226,8 +237,8 @@
   .quiet-button { color: #dce6f6; border: 1px solid rgba(169,190,222,.18); background: rgba(255,255,255,.04); }
   .security-note { margin: 20px 0 0; color: #75839a; font-size: 12px; line-height: 1.6; }
   .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
-  .toolbar { display: flex; align-items: center; gap: 12px; margin: 34px 0 20px; padding: 14px; border: 1px solid rgba(169,190,222,.12); border-radius: 12px; background: rgba(16,24,39,.6); }
-  .toolbar select { width: auto; min-width: 160px; }
+  .status-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 30px 0 0; }\n  .status-summary article { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border: 1px solid rgba(169,190,222,.12); border-radius: 10px; background: rgba(16,24,39,.62); }\n  .status-summary span { color: #91a0b8; font-size: 12px; }\n  .status-summary strong { font: 800 22px Manrope, Arial, sans-serif; }\n  .toolbar { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; padding: 14px; border: 1px solid rgba(169,190,222,.12); border-radius: 12px; background: rgba(16,24,39,.6); }
+  .toolbar select { width: auto; min-width: 145px; }\n  .toolbar .search-input { flex: 1; min-width: 170px; }\n  .toolbar .search-label { white-space: nowrap; }\n  .export-button { white-space: nowrap; }
   .count { margin-left: auto; color: #91a0b8; font-size: 13px; }
   .enquiry-list { display: grid; gap: 14px; }
   .enquiry-card { padding: 24px; border: 1px solid rgba(169,190,222,.14); border-radius: 14px; background: rgba(16,24,39,.82); }
