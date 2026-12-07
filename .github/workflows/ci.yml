@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  validate:
+  frontend:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -16,11 +16,29 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install dependencies
         run: npm install
       - name: Sync SvelteKit
         run: npx svelte-kit sync
       - name: Check Svelte and TypeScript
         run: npm run check
-      - name: Build
+      - name: Build frontend
         run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Run Go tests
+        working-directory: backend
+        run: go test ./...
+      - name: Run Go vet
+        working-directory: backend
+        run: go vet ./...
