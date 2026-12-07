@@ -13,7 +13,7 @@ import (
 	"github.com/devnabibia/nexora-systems/backend/internal/storage"
 )
 
-type memoryEnquiryStore struct { items []storage.Enquiry; nextID int64; notes []storage.EnquiryNote; nextNoteID int64; reminders []storage.EnquiryReminder; nextReminderID int64 }
+type memoryEnquiryStore struct { items []storage.Enquiry; nextID int64; notes []storage.EnquiryNote; nextNoteID int64; reminders []storage.EnquiryReminder; nextReminderID int64; clients []storage.Client }
 
 func (m *memoryEnquiryStore) CreateEnquiry(_ context.Context,e storage.Enquiry)(int64,error) {
 	m.nextID++
@@ -65,6 +65,19 @@ func (m *memoryEnquiryStore) ListEnquiryReminders(_ context.Context, enquiryID i
 func (m *memoryEnquiryStore) SetEnquiryReminderCompleted(_ context.Context, enquiryID, reminderID int64, completed bool) error {
 	for i:=range m.reminders { if m.reminders[i].ID==reminderID && m.reminders[i].EnquiryID==enquiryID { m.reminders[i].Completed=completed; return nil } }; return context.Canceled
 }
+
+func (m *memoryEnquiryStore) ConvertEnquiryToClient(_ context.Context, enquiryID int64) (storage.Client,error) {
+	for _, enquiry := range m.items {
+		if enquiry.ID == enquiryID {
+			for _, client := range m.clients { if client.Email == strings.ToLower(enquiry.Email) { return client,nil } }
+			client := storage.Client{ID:int64(len(m.clients)+1),Name:enquiry.Name,Email:strings.ToLower(enquiry.Email),Company:enquiry.Company,CreatedAt:time.Now(),EnquiryCount:1}
+			m.clients=append(m.clients,client)
+			return client,nil
+		}
+	}
+	return storage.Client{},context.Canceled
+}
+func (m *memoryEnquiryStore) ListClients(_ context.Context) ([]storage.Client,error) { return m.clients,nil }
 
 func TestAdminEnquiriesRequiresBearerToken(t *testing.T) {
 	store:=&memoryEnquiryStore{}
@@ -140,4 +153,14 @@ func TestAdminRejectsInvalidReminder(t *testing.T) {
 	req.Header.Set("Authorization","Bearer secret-token")
 	rec:=httptest.NewRecorder(); handler.ServeHTTP(rec,req)
 	if rec.Code!=http.StatusUnprocessableEntity { t.Fatalf("expected 422, got %d: %s",rec.Code,rec.Body.String()) }
+}
+
+func TestAdminCanConvertEnquiryAndListClients(t *testing.T) {
+	store:=&memoryEnquiryStore{items:[]storage.Enquiry{{ID:7,Name:"Amina Client",Email:"AMINA@example.com",Company:"Amina Ltd",Subject:"Website",Message:"Need a website",Status:"new"}}}
+	handler:=NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard,nil)),nil,store,"secret-token")
+	request:=func(method,path string)*httptest.ResponseRecorder { req:=httptest.NewRequest(method,path,nil); req.Header.Set("Authorization","Bearer secret-token"); rec:=httptest.NewRecorder(); handler.ServeHTTP(rec,req); return rec }
+	converted:=request(http.MethodPost,"/api/v1/admin/enquiries/7/convert")
+	if converted.Code!=http.StatusOK || !strings.Contains(converted.Body.String(),"amina@example.com") { t.Fatalf("expected converted client, got %d: %s",converted.Code,converted.Body.String()) }
+	listed:=request(http.MethodGet,"/api/v1/admin/clients")
+	if listed.Code!=http.StatusOK || !strings.Contains(listed.Body.String(),"Amina Client") { t.Fatalf("expected client in directory, got %d: %s",listed.Code,listed.Body.String()) }
 }
