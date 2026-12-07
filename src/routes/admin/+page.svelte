@@ -105,7 +105,7 @@
 
   function exportCSV() {
     const safeCell = (value: string) => {
-      const safe = /^[=+@\\-\\t\\r]/.test(value) ? "'" + value : value;
+      const safe = value.length > 0 && ['=', '+', '-', '@', '\t', '\r'].includes(value[0]) ? "'" + value : value;
       return '"' + safe.replaceAll('"', '""') + '"';
     };
     const rows = [['ID','Name','Email','Company','Subject','Status','Created','Message'], ...visibleEnquiries.map((item) => [String(item.id),item.name,item.email,item.company ?? '',item.subject,item.status,item.createdAt,item.message])];
@@ -157,6 +157,12 @@
         </div>
         <button class="quiet-button" onclick={loadEnquiries} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
       </div>
+
+      <section class="status-summary" aria-label="Enquiry status summary">
+        <article><span>New</span><strong>{newCount}</strong></article>
+        <article><span>In progress</span><strong>{progressCount}</strong></article>
+        <article><span>Closed</span><strong>{closedCount}</strong></article>
+      </section>
 
       <section class="status-summary" aria-label="Enquiry status summary">
         <article><span>New</span><strong>{newCount}</strong></article>
