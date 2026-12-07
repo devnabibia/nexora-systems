@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { createElement } from 'react';
   import { createRoot, type Root } from 'react-dom/client';
   import ProjectPlanner from '$lib/ProjectPlanner';
 
@@ -9,7 +10,7 @@
   onMount(() => {
     if (!host) return;
     root = createRoot(host);
-    root.render(ProjectPlanner());
+    root.render(createElement(ProjectPlanner));
     return () => {
       root?.unmount();
       root = undefined;
