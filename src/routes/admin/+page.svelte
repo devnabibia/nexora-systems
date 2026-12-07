@@ -17,11 +17,20 @@
   let enquiries = $state<Enquiry[]>([]);
   let filter = $state('all');
   let search = $state('');
+  let search = $state('');
   let loading = $state(false);
   let updatingID = $state<number | null>(null);
   let error = $state('');
   let notice = $state('');
   let authenticated = $state(false);
+
+  const visibleEnquiries = $derived(enquiries.filter((item) => {
+    const query = search.trim().toLowerCase();
+    return !query || [item.name, item.email, item.company ?? '', item.subject, item.message].some((value) => value.toLowerCase().includes(query));
+  }));
+  const newCount = $derived(enquiries.filter((item) => item.status === 'new').length);
+  const progressCount = $derived(enquiries.filter((item) => item.status === 'in_progress').length);
+  const closedCount = $derived(enquiries.filter((item) => item.status === 'closed').length);
 
   const visibleEnquiries = $derived(enquiries.filter((item) => {
     const query = search.trim().toLowerCase();
@@ -98,10 +107,20 @@
   }
 
   function formatDate(value: string) {
-    return new Intl.DateTimeFormat('en-KE', {
-      dateStyle: 'medium',
-      timeStyle: 'short'
-    }).format(new Date(value));
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Date unavailable';
+    return new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
+  function exportCSV() {
+    const safeCell = (value: string) => {
+      const safe = /^[=+@\\-\\t\\r]/.test(value) ? "'" + value : value;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    };
+    const rows = [['ID','Name','Email','Company','Subject','Status','Created','Message'], ...visibleEnquiries.map((item) => [String(item.id),item.name,item.email,item.company ?? '',item.subject,item.status,item.createdAt,item.message])];
+    const csv = rows.map((row) => row.map(safeCell).join(',')).join('\\r\\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'nexora-enquiries.csv'; link.click(); URL.revokeObjectURL(url);
   }
 </script>
 
@@ -148,15 +167,24 @@
         <button class="quiet-button" onclick={loadEnquiries} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
       </div>
 
+      <section class="status-summary" aria-label="Enquiry status summary">
+        <article><span>New</span><strong>{newCount}</strong></article>
+        <article><span>In progress</span><strong>{progressCount}</strong></article>
+        <article><span>Closed</span><strong>{closedCount}</strong></article>
+      </section>
+
       <div class="toolbar">
-        <label for="status-filter">Show</label>
+        <label for="enquiry-search">Search</label>
+        <input id="enquiry-search" class="search-input" type="search" bind:value={search} placeholder="Name, email, company, subject or message…" />
+        <label for="status-filter">Status</label>
         <select id="status-filter" bind:value={filter} onchange={loadEnquiries}>
           <option value="all">All enquiries</option>
           <option value="new">New</option>
           <option value="in_progress">In progress</option>
           <option value="closed">Closed</option>
         </select>
-        <span class="count">{enquiries.length} {enquiries.length === 1 ? 'enquiry' : 'enquiries'}</span>
+        <span class="count">{visibleEnquiries.length} of {enquiries.length}</span>
+        <button class="quiet-button export-button" onclick={exportCSV} disabled={visibleEnquiries.length === 0}>↓ Export CSV</button>
       </div>
 
       {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
@@ -269,9 +297,13 @@
     .admin-main { padding-top: 42px; }
     .login-panel { margin: 4vh auto; padding: 26px 22px; }
     .page-heading { align-items: start; flex-direction: column; }
+    .status-summary { gap: 7px; }
+    .status-summary article { padding: 12px; align-items: flex-start; flex-direction: column; gap: 5px; }
     .toolbar { flex-wrap: wrap; }
+    .toolbar .search-input { flex-basis: 100%; order: 2; }
     .toolbar select { flex: 1; }
-    .count { width: 100%; margin-left: 0; }
+    .count { margin-left: auto; }
+    .export-button { width: 100%; }
     .card-top, .card-footer { flex-direction: column; align-items: stretch; }
     .status-pill { align-self: start; }
   }
