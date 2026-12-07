@@ -134,10 +134,14 @@
   async function addReminder(id: number) {
     const title = (reminderTitles[id] ?? '').trim();
     const dueValue = reminderDueDates[id] ?? '';
-    if (!title || !dueValue || title.length > 160) return;
+    const dueDate = new Date(dueValue);
+    if (!title || !dueValue || title.length > 160 || Number.isNaN(dueDate.getTime())) {
+      error = 'Enter a reminder title and a valid due date.';
+      return;
+    }
     savingReminderID = id; error = '';
     try {
-      const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + id + '/reminders', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ title, dueAt: new Date(dueValue).toISOString() }) });
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + id + '/reminders', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ title, dueAt: dueDate.toISOString() }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? 'Could not save reminder.');
       remindersByEnquiry[id] = [...(remindersByEnquiry[id] ?? []), payload.data as EnquiryReminder].sort((a,b) => a.dueAt.localeCompare(b.dueAt));
@@ -231,12 +235,6 @@
         </div>
         <button class="quiet-button" onclick={loadEnquiries} disabled={loading}>{loading ? 'Refreshing…' : '↻ Refresh'}</button>
       </div>
-
-      <section class="status-summary" aria-label="Enquiry status summary">
-        <article><span>New</span><strong>{newCount}</strong></article>
-        <article><span>In progress</span><strong>{progressCount}</strong></article>
-        <article><span>Closed</span><strong>{closedCount}</strong></article>
-      </section>
 
       <section class="status-summary" aria-label="Enquiry status summary">
         <article><span>New</span><strong>{newCount}</strong></article>
