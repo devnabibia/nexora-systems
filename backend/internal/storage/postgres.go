@@ -22,6 +22,13 @@ type Enquiry struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+type EnquiryNote struct {
+	ID int64 `json:"id"`
+	EnquiryID int64 `json:"enquiryId"`
+	Note string `json:"note"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type Postgres struct { db *sql.DB }
 
 func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
@@ -43,7 +50,14 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 	);
 	CREATE INDEX IF NOT EXISTS nexora_enquiries_created_at_idx ON nexora_enquiries (created_at DESC);
-	CREATE INDEX IF NOT EXISTS nexora_enquiries_status_idx ON nexora_enquiries (status);`
+	CREATE INDEX IF NOT EXISTS nexora_enquiries_status_idx ON nexora_enquiries (status);
+	CREATE TABLE IF NOT EXISTS nexora_enquiry_notes (
+		id BIGSERIAL PRIMARY KEY,
+		enquiry_id BIGINT NOT NULL REFERENCES nexora_enquiries(id) ON DELETE CASCADE,
+		note TEXT NOT NULL CHECK (char_length(note) BETWEEN 1 AND 2000),
+		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS nexora_enquiry_notes_enquiry_idx ON nexora_enquiry_notes (enquiry_id, created_at DESC);`
 	if _, err := db.ExecContext(ctx, schema); err != nil { db.Close(); return nil, fmt.Errorf("migrate enquiries: %w", err) }
 	return &Postgres{db: db}, nil
 }
@@ -83,4 +97,29 @@ func (p *Postgres) UpdateEnquiryStatus(ctx context.Context, id int64, status str
 	if err != nil { return err }
 	if count == 0 { return sql.ErrNoRows }
 	return nil
+}
+
+func (p *Postgres) AddEnquiryNote(ctx context.Context, enquiryID int64, note string) (EnquiryNote, error) {
+	var item EnquiryNote
+	err := p.db.QueryRowContext(ctx, `INSERT INTO nexora_enquiry_notes (enquiry_id,note)
+		SELECT id,$2 FROM nexora_enquiries WHERE id=$1
+		RETURNING id,enquiry_id,note,created_at`, enquiryID,note).Scan(&item.ID,&item.EnquiryID,&item.Note,&item.CreatedAt)
+	return item, err
+}
+
+func (p *Postgres) ListEnquiryNotes(ctx context.Context, enquiryID int64) ([]EnquiryNote, error) {
+	var exists bool
+	if err := p.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM nexora_enquiries WHERE id=$1)`, enquiryID).Scan(&exists); err != nil { return nil,err }
+	if !exists { return nil,sql.ErrNoRows }
+	rows, err := p.db.QueryContext(ctx, `SELECT id,enquiry_id,note,created_at FROM nexora_enquiry_notes
+		WHERE enquiry_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100`, enquiryID)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	items := make([]EnquiryNote,0)
+	for rows.Next() {
+		var item EnquiryNote
+		if err := rows.Scan(&item.ID,&item.EnquiryID,&item.Note,&item.CreatedAt); err != nil { return nil,err }
+		items = append(items,item)
+	}
+	return items, rows.Err()
 }
