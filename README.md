@@ -18,7 +18,9 @@ React and TypeScript are part of Nexora's client-facing engineering capabilities
 - Technology page describing frontend, backend and infrastructure capabilities.
 - React + TypeScript project planner for preparing an initial project brief, with scope, budget and timeline selections.
 - Contact form backed by the Go API.
-- Private admin enquiry manager with status updates.
+- Private admin enquiry manager with status updates, persistent internal follow-up notes and due-date reminders.
+- Per-enquiry note history for recording calls, customer updates and next steps.
+- Follow-up reminders with due dates, overdue highlighting and completion tracking.
 - Workspace overview with live enquiry KPIs, status breakdown, search, filtering and CSV export.
 - PostgreSQL enquiry persistence and optional Resend email delivery.
 - Bearer-token protected admin endpoints, request validation, CORS configuration, health checks and graceful shutdown.
@@ -56,6 +58,11 @@ cd backend && go test ./... && go vet ./...
 - `POST /api/v1/contact`
 - `GET /api/v1/admin/enquiries` (Bearer token)
 - `PATCH /api/v1/admin/enquiries/{id}` (Bearer token)
+- `GET /api/v1/admin/enquiries/{id}/notes` (Bearer token)
+- `POST /api/v1/admin/enquiries/{id}/notes` (Bearer token; JSON body: `{ "note": "..." }`)
+- `GET /api/v1/admin/enquiries/{id}/reminders` (Bearer token)
+- `POST /api/v1/admin/enquiries/{id}/reminders` (Bearer token; JSON body: `{ "title": "Send proposal", "dueAt": "2026-12-08T09:00:00Z" }`)
+- `PATCH /api/v1/admin/enquiries/{id}/reminders/{reminderId}` (Bearer token; JSON body: `{ "completed": true }`)
 
 Run locally:
 
