@@ -78,6 +78,10 @@ func (h *Handler) projects(w http.ResponseWriter,r *http.Request) {
 
 func (h *Handler) cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request) {
+		w.Header().Set("X-Content-Type-Options","nosniff")
+		w.Header().Set("X-Frame-Options","DENY")
+		w.Header().Set("Referrer-Policy","strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy","camera=(), microphone=(), geolocation=()")
 		origin:=r.Header.Get("Origin")
 		_,allowed:=h.origins[origin]
 		if h.allowAll && origin!="" { w.Header().Set("Access-Control-Allow-Origin","*")
