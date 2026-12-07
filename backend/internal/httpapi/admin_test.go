@@ -13,7 +13,7 @@ import (
 	"github.com/devnabibia/nexora-systems/backend/internal/storage"
 )
 
-type memoryEnquiryStore struct { items []storage.Enquiry; nextID int64 }
+type memoryEnquiryStore struct { items []storage.Enquiry; nextID int64; notes []storage.EnquiryNote; nextNoteID int64; reminders []storage.EnquiryReminder; nextReminderID int64 }
 
 func (m *memoryEnquiryStore) CreateEnquiry(_ context.Context,e storage.Enquiry)(int64,error) {
 	m.nextID++
@@ -31,6 +31,39 @@ func (m *memoryEnquiryStore) ListEnquiries(_ context.Context,status string,limit
 func (m *memoryEnquiryStore) UpdateEnquiryStatus(_ context.Context,id int64,status string)error {
 	for i:=range m.items { if m.items[i].ID==id { m.items[i].Status=status; return nil } }
 	return context.Canceled
+}
+
+func (m *memoryEnquiryStore) AddEnquiryNote(_ context.Context, enquiryID int64, note string) (storage.EnquiryNote, error) {
+	for _, item := range m.items {
+		if item.ID == enquiryID {
+			m.nextNoteID++
+			created := storage.EnquiryNote{ID:m.nextNoteID,EnquiryID:enquiryID,Note:note,CreatedAt:time.Now()}
+			m.notes = append(m.notes,created)
+			return created,nil
+		}
+	}
+	return storage.EnquiryNote{}, context.Canceled
+}
+func (m *memoryEnquiryStore) ListEnquiryNotes(_ context.Context, enquiryID int64) ([]storage.EnquiryNote, error) {
+	found := false
+	for _, item := range m.items { if item.ID == enquiryID { found = true; break } }
+	if !found { return nil,context.Canceled }
+	out := make([]storage.EnquiryNote,0)
+	for _, item := range m.notes { if item.EnquiryID == enquiryID { out = append(out,item) } }
+	return out,nil
+}
+
+
+func (m *memoryEnquiryStore) AddEnquiryReminder(_ context.Context, enquiryID int64, title string, dueAt time.Time) (storage.EnquiryReminder,error) {
+	for _, item := range m.items { if item.ID == enquiryID { m.nextReminderID++; reminder := storage.EnquiryReminder{ID:m.nextReminderID,EnquiryID:enquiryID,Title:title,DueAt:dueAt,CreatedAt:time.Now()}; m.reminders=append(m.reminders,reminder); return reminder,nil } }
+	return storage.EnquiryReminder{},context.Canceled
+}
+func (m *memoryEnquiryStore) ListEnquiryReminders(_ context.Context, enquiryID int64) ([]storage.EnquiryReminder,error) {
+	found:=false; for _, item := range m.items { if item.ID==enquiryID { found=true; break } }; if !found { return nil,context.Canceled }
+	out:=[]storage.EnquiryReminder{}; for _, item:=range m.reminders { if item.EnquiryID==enquiryID { out=append(out,item) } }; return out,nil
+}
+func (m *memoryEnquiryStore) SetEnquiryReminderCompleted(_ context.Context, enquiryID, reminderID int64, completed bool) error {
+	for i:=range m.reminders { if m.reminders[i].ID==reminderID && m.reminders[i].EnquiryID==enquiryID { m.reminders[i].Completed=completed; return nil } }; return context.Canceled
 }
 
 func TestAdminEnquiriesRequiresBearerToken(t *testing.T) {
@@ -58,4 +91,53 @@ func TestAdminCanListAndUpdateEnquiries(t *testing.T) {
 	handler.ServeHTTP(rec,req)
 	if rec.Code!=http.StatusOK { t.Fatalf("expected 200, got %d: %s",rec.Code,rec.Body.String()) }
 	if store.items[0].Status!="in_progress" { t.Fatalf("expected updated status, got %q",store.items[0].Status) }
+}
+
+func TestAdminCanAddAndListEnquiryNotes(t *testing.T) {
+	store := &memoryEnquiryStore{items: []storage.Enquiry{{ID:1,Name:"Test Client",Email:"client@example.com",Subject:"Website",Message:"A website enquiry",Status:"new"}}}
+	handler := NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard,nil)),nil,store,"secret-token")
+	request := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method,path,strings.NewReader(body))
+		req.Header.Set("Authorization","Bearer secret-token")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec,req)
+		return rec
+	}
+	created := request(http.MethodPost,"/api/v1/admin/enquiries/1/notes",`{"note":"Called the client and agreed to send a proposal."}`)
+	if created.Code != http.StatusCreated { t.Fatalf("expected 201, got %d: %s",created.Code,created.Body.String()) }
+	listed := request(http.MethodGet,"/api/v1/admin/enquiries/1/notes","")
+	if listed.Code != http.StatusOK { t.Fatalf("expected 200, got %d: %s",listed.Code,listed.Body.String()) }
+	if !strings.Contains(listed.Body.String(),"agreed to send a proposal") { t.Fatalf("expected note in response, got %s",listed.Body.String()) }
+}
+
+func TestAdminRejectsEmptyEnquiryNote(t *testing.T) {
+	store := &memoryEnquiryStore{items: []storage.Enquiry{{ID:1}}}
+	handler := NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard,nil)),nil,store,"secret-token")
+	req := httptest.NewRequest(http.MethodPost,"/api/v1/admin/enquiries/1/notes",strings.NewReader(`{"note":"  "}`))
+	req.Header.Set("Authorization","Bearer secret-token")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec,req)
+	if rec.Code != http.StatusUnprocessableEntity { t.Fatalf("expected 422, got %d",rec.Code) }
+}
+
+func TestAdminCanCreateListAndCompleteReminder(t *testing.T) {
+	store:=&memoryEnquiryStore{items:[]storage.Enquiry{{ID:1,Name:"Test",Email:"test@example.com",Subject:"Project",Message:"Hello",Status:"new"}}}
+	handler:=NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard,nil)),nil,store,"secret-token")
+	request:=func(method,path,body string)*httptest.ResponseRecorder { req:=httptest.NewRequest(method,path,strings.NewReader(body)); req.Header.Set("Authorization","Bearer secret-token"); req.Header.Set("Content-Type","application/json"); rec:=httptest.NewRecorder(); handler.ServeHTTP(rec,req); return rec }
+	due:=time.Now().Add(24*time.Hour).UTC().Format(time.RFC3339)
+	created:=request(http.MethodPost,"/api/v1/admin/enquiries/1/reminders",`{"title":"Send project proposal","dueAt":"`+due+`"}`)
+	if created.Code!=http.StatusCreated { t.Fatalf("expected 201, got %d: %s",created.Code,created.Body.String()) }
+	listed:=request(http.MethodGet,"/api/v1/admin/enquiries/1/reminders","")
+	if listed.Code!=http.StatusOK || !strings.Contains(listed.Body.String(),"Send project proposal") { t.Fatalf("expected reminder in list, got %d: %s",listed.Code,listed.Body.String()) }
+	updated:=request(http.MethodPatch,"/api/v1/admin/enquiries/1/reminders/1",`{"completed":true}`)
+	if updated.Code!=http.StatusOK || !store.reminders[0].Completed { t.Fatalf("expected completed reminder, got %d",updated.Code) }
+}
+
+func TestAdminRejectsInvalidReminder(t *testing.T) {
+	store:=&memoryEnquiryStore{items:[]storage.Enquiry{{ID:1}}}
+	handler:=NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard,nil)),nil,store,"secret-token")
+	req:=httptest.NewRequest(http.MethodPost,"/api/v1/admin/enquiries/1/reminders",strings.NewReader(`{"title":"","dueAt":"tomorrow"}`))
+	req.Header.Set("Authorization","Bearer secret-token")
+	rec:=httptest.NewRecorder(); handler.ServeHTTP(rec,req)
+	if rec.Code!=http.StatusUnprocessableEntity { t.Fatalf("expected 422, got %d: %s",rec.Code,rec.Body.String()) }
 }
