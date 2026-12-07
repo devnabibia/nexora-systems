@@ -17,20 +17,11 @@
   let enquiries = $state<Enquiry[]>([]);
   let filter = $state('all');
   let search = $state('');
-  let search = $state('');
   let loading = $state(false);
   let updatingID = $state<number | null>(null);
   let error = $state('');
   let notice = $state('');
   let authenticated = $state(false);
-
-  const visibleEnquiries = $derived(enquiries.filter((item) => {
-    const query = search.trim().toLowerCase();
-    return !query || [item.name, item.email, item.company ?? '', item.subject, item.message].some((value) => value.toLowerCase().includes(query));
-  }));
-  const newCount = $derived(enquiries.filter((item) => item.status === 'new').length);
-  const progressCount = $derived(enquiries.filter((item) => item.status === 'in_progress').length);
-  const closedCount = $derived(enquiries.filter((item) => item.status === 'closed').length);
 
   const visibleEnquiries = $derived(enquiries.filter((item) => {
     const query = search.trim().toLowerCase();
