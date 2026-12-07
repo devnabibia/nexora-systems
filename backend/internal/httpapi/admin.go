@@ -22,6 +22,8 @@ type enquiryStore interface {
 	AddEnquiryReminder(ctx context.Context, enquiryID int64, title string, dueAt time.Time) (storage.EnquiryReminder, error)
 	ListEnquiryReminders(ctx context.Context, enquiryID int64) ([]storage.EnquiryReminder, error)
 	SetEnquiryReminderCompleted(ctx context.Context, enquiryID, reminderID int64, completed bool) error
+	ConvertEnquiryToClient(ctx context.Context, enquiryID int64) (storage.Client, error)
+	ListClients(ctx context.Context) ([]storage.Client, error)
 }
 
 func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
@@ -35,8 +37,24 @@ func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Path == "/api/v1/admin/clients" {
+		if r.Method != http.MethodGet { w.Header().Set("Allow", "GET"); writeJSON(w,http.StatusMethodNotAllowed,map[string]string{"error":"Method not allowed"}); return }
+		items, err := h.store.ListClients(r.Context())
+		if err != nil { h.logger.Error("list clients failed","error",err); writeJSON(w,http.StatusInternalServerError,map[string]string{"error":"Unable to load clients"}); return }
+		writeJSON(w,http.StatusOK,map[string]any{"data":items})
+		return
+	}
+
 	rawPath := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/admin/enquiries"), "/")
 	parts := strings.Split(rawPath, "/")
+	if len(parts) == 2 && parts[1] == "convert" && r.Method == http.MethodPost {
+		id, err := strconv.ParseInt(parts[0],10,64)
+		if err != nil || id < 1 { writeJSON(w,http.StatusBadRequest,map[string]string{"error":"Invalid enquiry ID"}); return }
+		client, err := h.store.ConvertEnquiryToClient(r.Context(),id)
+		if err != nil { h.logger.Error("convert enquiry to client failed","error",err); writeJSON(w,http.StatusNotFound,map[string]string{"error":"Enquiry not found or could not be converted"}); return }
+		writeJSON(w,http.StatusOK,map[string]any{"data":client})
+		return
+	}
 	if len(parts) >= 2 && parts[1] == "reminders" {
 		id, err := strconv.ParseInt(parts[0], 10, 64)
 		if err != nil || id < 1 {
