@@ -19,6 +19,7 @@ React and TypeScript are part of Nexora's client-facing engineering capabilities
 - React + TypeScript project planner for preparing an initial project brief, with scope, budget and timeline selections.
 - Contact form backed by the Go API.
 - Private admin enquiry manager with status updates, persistent internal follow-up notes and due-date reminders.
+- Client directory with one-click enquiry-to-client conversion and enquiry counts.
 - Per-enquiry note history for recording calls, customer updates and next steps.
 - Follow-up reminders with due dates, overdue highlighting and completion tracking.
 - Workspace overview with live enquiry KPIs, status breakdown, search, filtering and CSV export.
@@ -63,6 +64,8 @@ cd backend && go test ./... && go vet ./...
 - `GET /api/v1/admin/enquiries/{id}/reminders` (Bearer token)
 - `POST /api/v1/admin/enquiries/{id}/reminders` (Bearer token; JSON body: `{ "title": "Send proposal", "dueAt": "2026-12-08T09:00:00Z" }`)
 - `PATCH /api/v1/admin/enquiries/{id}/reminders/{reminderId}` (Bearer token; JSON body: `{ "completed": true }`)
+- `POST /api/v1/admin/enquiries/{id}/convert` (Bearer token; creates or reuses a client by email)
+- `GET /api/v1/admin/clients` (Bearer token; lists client records with enquiry counts)
 
 Run locally:
 
