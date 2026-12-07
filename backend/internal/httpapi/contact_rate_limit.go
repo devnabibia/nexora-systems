@@ -35,11 +35,14 @@ func (l *rateLimiter) allow(key string, now time.Time) (bool, time.Duration) {
 	}
 
 	entry, exists := l.windows[key]
+	if !exists && len(l.windows) >= 10000 {
+		return false, l.window
+	}
 	if !exists || !now.Before(entry.resetAt) {
 		entry = rateWindow{resetAt: now.Add(l.window)}
 	}
 	if entry.count >= l.max {
-		return false, time.Until(entry.resetAt)
+		return false, entry.resetAt.Sub(now)
 	}
 	entry.count++
 	l.windows[key] = entry
