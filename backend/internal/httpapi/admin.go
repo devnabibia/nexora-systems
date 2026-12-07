@@ -74,7 +74,7 @@ func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if rawPath != "" {
+	if rawPath != "" && !(len(parts) == 1 && parts[0] != "") {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Enquiry route not found"})
 		return
 	}
