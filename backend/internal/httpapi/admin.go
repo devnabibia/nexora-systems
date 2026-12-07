@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
+	"unicode/utf8"
 	"strconv"
 	"strings"
 
@@ -15,6 +16,8 @@ type enquiryStore interface {
 	CreateEnquiry(ctx context.Context, e storage.Enquiry) (int64, error)
 	ListEnquiries(ctx context.Context, status string, limit int) ([]storage.Enquiry, error)
 	UpdateEnquiryStatus(ctx context.Context, id int64, status string) error
+	AddEnquiryNote(ctx context.Context, enquiryID int64, note string) (storage.EnquiryNote, error)
+	ListEnquiryNotes(ctx context.Context, enquiryID int64) ([]storage.EnquiryNote, error)
 }
 
 func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
@@ -25,6 +28,54 @@ func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
 	provided := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(h.adminToken)) != 1 {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		return
+	}
+
+	rawPath := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/admin/enquiries"), "/")
+	parts := strings.Split(rawPath, "/")
+	if len(parts) == 2 && parts[1] == "notes" {
+		id, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil || id < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid enquiry ID"})
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			items, err := h.store.ListEnquiryNotes(r.Context(), id)
+			if err != nil {
+				h.logger.Error("list enquiry notes failed", "error", err)
+				writeJSON(w, http.StatusNotFound, map[string]string{"error": "Enquiry not found"})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"data": items})
+		case http.MethodPost:
+			var input struct { Note string `json:"note"` }
+			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&input); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Submit a valid note"})
+				return
+			}
+			input.Note = strings.TrimSpace(input.Note)
+			if !utf8.ValidString(input.Note) || len(input.Note) == 0 || len(input.Note) > 2000 {
+				writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Notes must contain between 1 and 2000 characters"})
+				return
+			}
+			item, err := h.store.AddEnquiryNote(r.Context(), id, input.Note)
+			if err != nil {
+				h.logger.Error("add enquiry note failed", "error", err)
+				writeJSON(w, http.StatusNotFound, map[string]string{"error": "Enquiry not found"})
+				return
+			}
+			writeJSON(w, http.StatusCreated, map[string]any{"data": item})
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Method not allowed"})
+		}
+		return
+	}
+	if rawPath != "" {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Enquiry route not found"})
 		return
 	}
 
