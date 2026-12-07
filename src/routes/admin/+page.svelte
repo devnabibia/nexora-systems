@@ -1,6 +1,8 @@
 <script lang="ts">
   const API_BASE_URL = 'https://nexora-api-7p2e.onrender.com';
 
+  type EnquiryNote = { id: number; enquiryId: number; note: string; createdAt: string };
+
   type Enquiry = {
     id: number;
     name: string;
@@ -22,6 +24,11 @@
   let error = $state('');
   let notice = $state('');
   let authenticated = $state(false);
+  let expandedNotesID = $state<number | null>(null);
+  let loadingNotesID = $state<number | null>(null);
+  let savingNoteID = $state<number | null>(null);
+  let notesByEnquiry = $state<Record<number, EnquiryNote[]>>({});
+  let noteDrafts = $state<Record<number, string>>({});
 
   const visibleEnquiries = $derived(enquiries.filter((item) => {
     const query = search.trim().toLowerCase();
@@ -88,10 +95,40 @@
     }
   }
 
+  async function toggleNotes(id: number) {
+    if (expandedNotesID === id) { expandedNotesID = null; return; }
+    expandedNotesID = id;
+    if (notesByEnquiry[id]) return;
+    loadingNotesID = id;
+    try {
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + id + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not load follow-up notes.');
+      notesByEnquiry[id] = Array.isArray(payload.data) ? payload.data : [];
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not load follow-up notes.'; }
+    finally { loadingNotesID = null; }
+  }
+
+  async function addNote(id: number) {
+    const note = (noteDrafts[id] ?? '').trim();
+    if (!note || note.length > 2000) return;
+    savingNoteID = id; error = '';
+    try {
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/enquiries/' + id + '/notes', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not save this note.');
+      notesByEnquiry[id] = [payload.data as EnquiryNote, ...(notesByEnquiry[id] ?? [])];
+      noteDrafts[id] = ''; notice = 'Follow-up note saved.';
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'Could not save this note.'; }
+    finally { savingNoteID = null; }
+  }
   function signOut() {
     token = '';
     tokenDraft = '';
     enquiries = [];
+    notesByEnquiry = {};
+    noteDrafts = {};
+    expandedNotesID = null;
     authenticated = false;
     error = '';
     notice = '';
@@ -229,6 +266,37 @@
                   </select>
                 </label>
               </div>
+              <div class="notes-toggle-row">
+                <button class="notes-toggle" type="button" onclick={() => toggleNotes(enquiry.id)}>
+                  {expandedNotesID === enquiry.id ? 'Hide follow-up notes' : 'Follow-up notes'}
+                  <span>{notesByEnquiry[enquiry.id]?.length ?? ''}</span>
+                </button>
+              </div>
+              {#if expandedNotesID === enquiry.id}
+                <section class="notes-panel" aria-label="Follow-up notes">
+                  {#if loadingNotesID === enquiry.id}
+                    <p class="notes-empty">Loading notes…</p>
+                  {:else}
+                    <form class="note-form" onsubmit={(event) => { event.preventDefault(); addNote(enquiry.id); }}>
+                      <label for={'note-' + enquiry.id}>Add an internal follow-up note</label>
+                      <textarea id={'note-' + enquiry.id} bind:value={noteDrafts[enquiry.id]} maxlength="2000" rows="3" placeholder="Record a call, next step or customer update…" required></textarea>
+                      <div class="note-form-footer">
+                        <span>{(noteDrafts[enquiry.id] ?? '').length}/2000</span>
+                        <button class="primary-button" type="submit" disabled={savingNoteID === enquiry.id || !(noteDrafts[enquiry.id] ?? '').trim()}>
+                          {savingNoteID === enquiry.id ? 'Saving…' : 'Save note'}
+                        </button>
+                      </div>
+                    </form>
+                    <div class="note-list">
+                      {#each notesByEnquiry[enquiry.id] ?? [] as note (note.id)}
+                        <article class="note-item"><p>{note.note}</p><time>{formatDate(note.createdAt)}</time></article>
+                      {:else}
+                        <p class="notes-empty">No follow-up notes yet.</p>
+                      {/each}
+                    </div>
+                  {/if}
+                </section>
+              {/if}
             </article>
           {/each}
         </div>
@@ -282,6 +350,18 @@
   .contact-meta a { color: #9bc0ff; text-decoration: none; }
   .status-control { display: grid; gap: 6px; min-width: 150px; }
   .status-control select { padding: 9px 10px; font-size: 12px; }
+  .notes-toggle-row { margin-top: 16px; padding-top: 13px; border-top: 1px solid rgba(169,190,222,.1); }
+  .notes-toggle { padding: 0; border: 0; background: transparent; color: #9bc0ff; font: 700 12px 'DM Sans', Arial, sans-serif; cursor: pointer; }
+  .notes-toggle span { color: #7f91aa; margin-left: 6px; }
+  .notes-panel { margin-top: 15px; padding: 18px; border-radius: 10px; background: rgba(5,12,23,.55); border: 1px solid rgba(169,190,222,.1); }
+  .note-form { display: grid; gap: 9px; margin: 0; }
+  .note-form textarea { width: 100%; resize: vertical; border: 1px solid rgba(169,190,222,.2); border-radius: 8px; padding: 11px 12px; color: #eef3fb; background: #0b1321; font: inherit; line-height: 1.6; }
+  .note-form-footer { display: flex; justify-content: space-between; align-items: center; color: #75839a; font-size: 11px; }
+  .note-form-footer .primary-button { margin: 0; padding: 9px 13px; }
+  .note-list { display: grid; gap: 9px; margin-top: 14px; }
+  .note-item { padding: 12px; border-radius: 8px; background: rgba(255,255,255,.035); }
+  .note-item p { margin: 0; color: #cbd5e1; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note-item time, .notes-empty { display: block; margin-top: 8px; color: #8292ab; font-size: 11px; }
   .empty-state { margin-top: 24px; padding: 64px 20px; text-align: center; border: 1px dashed rgba(169,190,222,.2); border-radius: 14px; color: #91a0b8; }
   .empty-state h2 { margin: 12px 0 6px; color: #e8edf6; font: 700 20px Manrope, Arial, sans-serif; }
   .empty-state p { margin: 0; font-size: 13px; }
