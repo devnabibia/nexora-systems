@@ -29,6 +29,15 @@ type EnquiryNote struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+type EnquiryReminder struct {
+	ID int64 `json:"id"`
+	EnquiryID int64 `json:"enquiryId"`
+	Title string `json:"title"`
+	DueAt time.Time `json:"dueAt"`
+	Completed bool `json:"completed"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type Postgres struct { db *sql.DB }
 
 func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
@@ -57,7 +66,16 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 		note TEXT NOT NULL CHECK (char_length(note) BETWEEN 1 AND 2000),
 		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 	);
-	CREATE INDEX IF NOT EXISTS nexora_enquiry_notes_enquiry_idx ON nexora_enquiry_notes (enquiry_id, created_at DESC);`
+	CREATE INDEX IF NOT EXISTS nexora_enquiry_notes_enquiry_idx ON nexora_enquiry_notes (enquiry_id, created_at DESC);
+	CREATE TABLE IF NOT EXISTS nexora_enquiry_reminders (
+		id BIGSERIAL PRIMARY KEY,
+		enquiry_id BIGINT NOT NULL REFERENCES nexora_enquiries(id) ON DELETE CASCADE,
+		title VARCHAR(160) NOT NULL CHECK (char_length(title) BETWEEN 1 AND 160),
+		due_at TIMESTAMPTZ NOT NULL,
+		completed BOOLEAN NOT NULL DEFAULT FALSE,
+		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS nexora_enquiry_reminders_due_idx ON nexora_enquiry_reminders (due_at, completed);`
 	if _, err := db.ExecContext(ctx, schema); err != nil { db.Close(); return nil, fmt.Errorf("migrate enquiries: %w", err) }
 	return &Postgres{db: db}, nil
 }
@@ -122,4 +140,29 @@ func (p *Postgres) ListEnquiryNotes(ctx context.Context, enquiryID int64) ([]Enq
 		items = append(items,item)
 	}
 	return items, rows.Err()
+}
+
+func (p *Postgres) AddEnquiryReminder(ctx context.Context, enquiryID int64, title string, dueAt time.Time) (EnquiryReminder, error) {
+	var item EnquiryReminder
+	err := p.db.QueryRowContext(ctx, `INSERT INTO nexora_enquiry_reminders (enquiry_id,title,due_at)
+		SELECT id,$2,$3 FROM nexora_enquiries WHERE id=$1
+		RETURNING id,enquiry_id,title,due_at,completed,created_at`, enquiryID,title,dueAt).Scan(&item.ID,&item.EnquiryID,&item.Title,&item.DueAt,&item.Completed,&item.CreatedAt)
+	return item,err
+}
+
+func (p *Postgres) ListEnquiryReminders(ctx context.Context, enquiryID int64) ([]EnquiryReminder, error) {
+	var exists bool
+	if err := p.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM nexora_enquiries WHERE id=$1)`,enquiryID).Scan(&exists); err != nil { return nil,err }
+	if !exists { return nil,sql.ErrNoRows }
+	rows,err := p.db.QueryContext(ctx, `SELECT id,enquiry_id,title,due_at,completed,created_at FROM nexora_enquiry_reminders WHERE enquiry_id=$1 ORDER BY completed ASC,due_at ASC LIMIT 100`,enquiryID)
+	if err != nil { return nil,err }
+	defer rows.Close()
+	items := make([]EnquiryReminder,0)
+	for rows.Next() { var item EnquiryReminder; if err := rows.Scan(&item.ID,&item.EnquiryID,&item.Title,&item.DueAt,&item.Completed,&item.CreatedAt); err != nil { return nil,err }; items=append(items,item) }
+	return items,rows.Err()
+}
+
+func (p *Postgres) SetEnquiryReminderCompleted(ctx context.Context, enquiryID, reminderID int64, completed bool) error {
+	result,err := p.db.ExecContext(ctx,`UPDATE nexora_enquiry_reminders SET completed=$1 WHERE id=$2 AND enquiry_id=$3`,completed,reminderID,enquiryID)
+	if err != nil { return err }; count,err := result.RowsAffected(); if err != nil { return err }; if count==0 { return sql.ErrNoRows }; return nil
 }
