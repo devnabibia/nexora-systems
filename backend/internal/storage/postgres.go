@@ -108,6 +108,9 @@ func (p *Postgres) AddEnquiryNote(ctx context.Context, enquiryID int64, note str
 }
 
 func (p *Postgres) ListEnquiryNotes(ctx context.Context, enquiryID int64) ([]EnquiryNote, error) {
+	var exists bool
+	if err := p.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM nexora_enquiries WHERE id=$1)`, enquiryID).Scan(&exists); err != nil { return nil,err }
+	if !exists { return nil,sql.ErrNoRows }
 	rows, err := p.db.QueryContext(ctx, `SELECT id,enquiry_id,note,created_at FROM nexora_enquiry_notes
 		WHERE enquiry_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100`, enquiryID)
 	if err != nil { return nil, err }
