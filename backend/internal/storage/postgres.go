@@ -234,6 +234,10 @@ func (p *Postgres) ListClients(ctx context.Context) ([]Client, error) {
 func (p *Postgres) AllowContact(ctx context.Context, clientIP string, limit int, window time.Duration) (int, bool, error) {
 	if limit < 1 { limit = 5 }
 	if window <= 0 { window = 15 * time.Minute }
+	// Remove expired buckets on contact traffic to keep the shared table bounded.
+	if _, err := p.db.ExecContext(ctx, `DELETE FROM nabibia_contact_rate_limits WHERE reset_at <= NOW()`); err != nil {
+		return 0, false, err
+	}
 	var count int
 	var resetAt time.Time
 	err := p.db.QueryRowContext(ctx, `INSERT INTO nabibia_contact_rate_limits (client_ip, request_count, reset_at)
