@@ -54,7 +54,7 @@ func NewHandlerWithLeadManagement(logger *slog.Logger, allowedOrigins []string, 
 }
 
 func (h *Handler) health(w http.ResponseWriter,r *http.Request) {
-	writeJSON(w,http.StatusOK,map[string]string{"status":"ok","service":"nexora-api"})
+	writeJSON(w,http.StatusOK,map[string]string{"status":"ok","service":"nabibia-api"})
 }
 
 func (h *Handler) services(w http.ResponseWriter,r *http.Request) {
