@@ -39,7 +39,7 @@ func (l *contactRateLimiter) allow(remoteAddr, forwardedFor string, now time.Tim
 		return 0, true
 	}
 	if attempt.count >= l.limit {
-		remaining := int(time.Until(attempt.resetAt).Seconds())
+		remaining := int(attempt.resetAt.Sub(now).Seconds())
 		if remaining < 1 { remaining = 1 }
 		return remaining, false
 	}
