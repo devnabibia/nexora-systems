@@ -160,3 +160,6 @@
 .founder-copy>p:not(.eyebrow){max-width:620px;color:var(--muted);font-size:13px;line-height:1.9}
 .founder-copy>a{display:inline-flex;margin-top:8px;padding-bottom:5px;border-bottom:1px solid #76a9ff66;color:#c5dcff;font-size:12px}
 @media(max-width:760px){.founder-layout{grid-template-columns:1fr}.founder-monogram{min-height:170px;max-width:none}}
+
+.founder-links{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
+.founder-links a{display:inline-flex;padding-bottom:5px;border-bottom:1px solid #76a9ff66;color:#c5dcff;font-size:12px}
