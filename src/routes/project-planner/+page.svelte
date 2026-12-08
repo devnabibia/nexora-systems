@@ -19,20 +19,20 @@
 </script>
 
 <svelte:head>
-  <title>Project Planner | Nexora Systems</title>
-  <meta name="description" content="Prepare a project brief with Nexora Systems. Share your goals, budget and timeline to start a useful discovery conversation." />
+  <title>Plan a Project | Nabibia Systems</title>
+  <meta name="description" content="Plan your next website, application, backend system or digital product with Nabibia Systems. Share your goals, budget and timeline to start a focused discovery conversation." />
 </svelte:head>
 
 <div class="planner-page">
   <header>
-    <a class="brand" href="/"><span class="mark">N<span>.</span></span><span>NEXORA<small>SYSTEMS</small></span></a>
+    <a class="brand" href="/"><span class="mark">N<span>.</span></span><span>NABIBIA<small>SYSTEMS</small></span></a>
     <nav><a href="/#services">Services</a><a href="/#products">Our work</a><a href="/technology">Technology</a><a class="contact" href="/#contact">Contact us ↗</a></nav>
   </header>
   <main>
-    <a class="back-link" href="/">← Back to Nexora Systems</a>
-    <div class="intro"><p class="eyebrow">LET'S MAKE A PLAN</p><h1>Start with a clearer brief.</h1><p>Good projects begin with a shared understanding of the problem. Use this short planner to organise your first thoughts before speaking with our team.</p></div>
+    <a class="back-link" href="/">← Back to Nabibia Systems</a>
+    <div class="intro"><p class="eyebrow">LET'S MAKE A PLAN</p><h1>Start with a clearer brief.</h1><p>Good projects begin with a shared understanding of the problem. Organise your goals, budget and timeline, then send your brief directly to our team.</p></div>
     <div class="planner-card"><div bind:this={host}></div></div>
-    <p class="page-note">Nexora Systems · Engineering what's next.</p>
+    <p class="page-note">Nabibia Systems · Engineering what's next.</p>
   </main>
 </div>
 
