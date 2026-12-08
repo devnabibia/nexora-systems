@@ -24,6 +24,7 @@ type enquiryStore interface {
 	SetEnquiryReminderCompleted(ctx context.Context, enquiryID, reminderID int64, completed bool) error
 	ConvertEnquiryToClient(ctx context.Context, enquiryID int64) (storage.Client, error)
 	ListClients(ctx context.Context) ([]storage.Client, error)
+	GetAdminOverview(ctx context.Context) (storage.AdminOverview, error)
 }
 
 func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
@@ -48,6 +49,13 @@ func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
 	}
 	h.adminAuthLimiter.clear(clientIP)
 
+	if r.URL.Path == "/api/v1/admin/overview" {
+		if r.Method != http.MethodGet { w.Header().Set("Allow", "GET"); writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error":"Method not allowed"}); return }
+		overview, err := h.store.GetAdminOverview(r.Context())
+		if err != nil { h.logger.Error("load admin overview failed", "error", err); writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"Unable to load dashboard overview"}); return }
+		writeJSON(w, http.StatusOK, map[string]any{"data": overview})
+		return
+	}
 	if r.URL.Path == "/api/v1/admin/clients" {
 		if r.Method != http.MethodGet { w.Header().Set("Allow", "GET"); writeJSON(w,http.StatusMethodNotAllowed,map[string]string{"error":"Method not allowed"}); return }
 		items, err := h.store.ListClients(r.Context())
