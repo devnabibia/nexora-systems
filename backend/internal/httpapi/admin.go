@@ -34,7 +34,7 @@ func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Lead management is not configured."})
 		return
 	}
-	clientIP := remoteClientIP(r.RemoteAddr)
+	clientIP := clientIP(r.RemoteAddr, r.Header.Get("X-Forwarded-For"))
 	if retryAfter, blocked := h.adminAuthLimiter.blocked(clientIP, time.Now()); blocked {
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many failed admin sign-in attempts. Try again later."})
