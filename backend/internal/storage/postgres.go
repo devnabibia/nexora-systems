@@ -94,7 +94,13 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 	);
 	ALTER TABLE nexora_enquiries ADD COLUMN IF NOT EXISTS client_id BIGINT REFERENCES nexora_clients(id) ON DELETE SET NULL;
-	CREATE INDEX IF NOT EXISTS nexora_enquiries_client_idx ON nexora_enquiries (client_id);`
+	CREATE INDEX IF NOT EXISTS nexora_enquiries_client_idx ON nexora_enquiries (client_id);
+	CREATE TABLE IF NOT EXISTS nabibia_contact_rate_limits (
+		client_ip VARCHAR(64) PRIMARY KEY,
+		request_count INTEGER NOT NULL,
+		reset_at TIMESTAMPTZ NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS nabibia_contact_rate_limits_reset_idx ON nabibia_contact_rate_limits (reset_at);`
 	if _, err := db.ExecContext(ctx, schema); err != nil { db.Close(); return nil, fmt.Errorf("migrate enquiries: %w", err) }
 	return &Postgres{db: db}, nil
 }
@@ -221,4 +227,29 @@ func (p *Postgres) ListClients(ctx context.Context) ([]Client, error) {
 		items=append(items,item)
 	}
 	return items,rows.Err()
+}
+
+
+// AllowContact records a request in PostgreSQL so limits are shared by all API instances.
+func (p *Postgres) AllowContact(ctx context.Context, clientIP string, limit int, window time.Duration) (int, bool, error) {
+	if limit < 1 { limit = 5 }
+	if window <= 0 { window = 15 * time.Minute }
+	var count int
+	var resetAt time.Time
+	err := p.db.QueryRowContext(ctx, `INSERT INTO nabibia_contact_rate_limits (client_ip, request_count, reset_at)
+		VALUES ($1, 1, NOW() + ($3 * INTERVAL '1 second'))
+		ON CONFLICT (client_ip) DO UPDATE SET
+			request_count = CASE WHEN nabibia_contact_rate_limits.reset_at <= NOW() THEN 1 ELSE nabibia_contact_rate_limits.request_count + 1 END,
+			reset_at = CASE WHEN nabibia_contact_rate_limits.reset_at <= NOW() THEN NOW() + ($3 * INTERVAL '1 second') ELSE nabibia_contact_rate_limits.reset_at END
+		WHERE nabibia_contact_rate_limits.reset_at <= NOW() OR nabibia_contact_rate_limits.request_count < $2
+		RETURNING request_count, reset_at`, clientIP, limit, int64(window.Seconds())).Scan(&count, &resetAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = p.db.QueryRowContext(ctx, `SELECT reset_at FROM nabibia_contact_rate_limits WHERE client_ip=$1`, clientIP).Scan(&resetAt)
+		if err != nil { return 0, false, err }
+		remaining := int(time.Until(resetAt).Seconds())
+		if remaining < 1 { remaining = 1 }
+		return remaining, false, nil
+	}
+	if err != nil { return 0, false, err }
+	return 0, count <= limit, nil
 }
