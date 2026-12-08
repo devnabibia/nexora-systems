@@ -36,6 +36,8 @@ func main() {
 	adminToken := strings.TrimSpace(os.Getenv("ADMIN_API_TOKEN"))
 	if leadStore != nil && adminToken == "" {
 		logger.Warn("ADMIN_API_TOKEN is not configured; admin endpoints remain disabled")
+	} else if adminToken != "" && len([]byte(adminToken)) < 32 {
+		logger.Warn("ADMIN_API_TOKEN is shorter than the recommended 32 bytes; replace it with a randomly generated secret")
 	}
 
 	origins := strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"),",")
