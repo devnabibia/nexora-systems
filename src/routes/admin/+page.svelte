@@ -6,6 +6,16 @@
 
   type Client = { id: number; name: string; email: string; company?: string; createdAt: string; enquiryCount: number };
 
+  type AdminOverview = {
+    totalEnquiries: number;
+    newEnquiries: number;
+    inProgressEnquiries: number;
+    closedEnquiries: number;
+    totalClients: number;
+    recentEnquiries: Enquiry[];
+    upcomingReminders: { id: number; enquiryId: number; title: string; dueAt: string; enquirySubject: string; clientName: string }[];
+  };
+
   type Enquiry = {
     id: number;
     clientId?: number;
@@ -21,6 +31,7 @@
   let tokenDraft = $state('');
   let token = $state('');
   let enquiries = $state<Enquiry[]>([]);
+  let overview = $state<AdminOverview | null>(null);
   let clients = $state<Client[]>([]);
   let showClients = $state(false);
   let convertingID = $state<number | null>(null);
@@ -58,6 +69,17 @@
     await loadEnquiries();
   }
 
+  async function loadOverview() {
+    try {
+      const response = await fetch(API_BASE_URL + '/api/v1/admin/overview', { headers: { Authorization: 'Bearer ' + token } });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? 'Could not load dashboard overview.');
+      overview = payload.data as AdminOverview;
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'Could not load dashboard overview.';
+    }
+  }
+
   async function loadEnquiries() {
     loading = true;
     error = '';
@@ -73,6 +95,7 @@
       enquiries = Array.isArray(payload.data) ? payload.data : [];
       authenticated = true;
       tokenDraft = '';
+      await loadOverview();
     } catch (cause) {
       authenticated = false;
       token = '';
@@ -194,6 +217,7 @@
     token = '';
     tokenDraft = '';
     enquiries = [];
+    overview = null;
     clients = [];
     showClients = false;
     notesByEnquiry = {};
@@ -272,6 +296,31 @@
       </div>
 
       {#if !showClients}
+      {#if overview}
+        <section class="workspace-overview" aria-label="Workspace overview">
+          <div class="overview-title"><div><p class="eyebrow">AT A GLANCE</p><h2>Workspace overview</h2></div><span>Live from your database</span></div>
+          <div class="overview-metrics">
+            <article><span>Total enquiries</span><strong>{overview.totalEnquiries}</strong><small>All recorded requests</small></article>
+            <article><span>New enquiries</span><strong>{overview.newEnquiries}</strong><small>Awaiting first action</small></article>
+            <article><span>In progress</span><strong>{overview.inProgressEnquiries}</strong><small>Currently being handled</small></article>
+            <article><span>Clients</span><strong>{overview.totalClients}</strong><small>Converted relationships</small></article>
+          </div>
+          <div class="overview-columns">
+            <section class="overview-panel"><h3>Recent enquiries</h3>
+              {#if overview.recentEnquiries.length === 0}<p class="overview-empty">Your latest enquiries will appear here.</p>
+              {:else}{#each overview.recentEnquiries as item (item.id)}
+                <div class="overview-row"><div><strong>{item.name}</strong><span>{item.subject}</span></div><small>{formatDate(item.createdAt)}</small></div>
+              {/each}{/if}
+            </section>
+            <section class="overview-panel"><h3>Upcoming follow-ups</h3>
+              {#if overview.upcomingReminders.length === 0}<p class="overview-empty">No pending reminders. You are all caught up.</p>
+              {:else}{#each overview.upcomingReminders as item (item.id)}
+                <div class="overview-row"><div><strong>{item.title}</strong><span>{item.clientName} · {item.enquirySubject}</span></div><small>{formatDate(item.dueAt)}</small></div>
+              {/each}{/if}
+            </section>
+          </div>
+        </section>
+      {/if}
       <section class="status-summary" aria-label="Enquiry status summary">
         <article><span>New</span><strong>{newCount}</strong></article>
         <article><span>In progress</span><strong>{progressCount}</strong></article>
