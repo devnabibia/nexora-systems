@@ -7,7 +7,7 @@ Go HTTP API for the Nabibia Systems SvelteKit website.
 - `GET /healthz` — hosting health check.
 - `GET /api/v1/services` — service catalogue.
 - `GET /api/v1/projects` — featured projects.
-- `POST /api/v1/contact` — validate and capture customer enquiries.
+- `POST /api/v1/contact` — validate and capture customer enquiries (5 attempts per client IP per 15-minute window; excess requests receive HTTP 429 and `Retry-After`).
 - `GET /api/v1/admin/enquiries` — list enquiries (Bearer token required).
 - `GET /api/v1/admin/enquiries?status=new` — filter by `new`, `in_progress`, or `closed`.
 - `PATCH /api/v1/admin/enquiries/{id}` — update an enquiry status (Bearer token required).
@@ -41,4 +41,4 @@ go test ./...
 go vet ./...
 ```
 
-The API uses PostgreSQL through `lib/pq`, request timeouts, JSON logging, and graceful shutdown. Admin access is protected with a constant-time Bearer token comparison.
+The API uses PostgreSQL through `lib/pq`, request timeouts, a bounded in-memory contact rate limiter, JSON logging, and graceful shutdown. The rate limiter uses the first valid IP in `X-Forwarded-For` when supplied by the hosting proxy; for multi-instance deployments, move this limit to a shared store or edge/WAF rule. Admin access is protected with a constant-time Bearer token comparison.
