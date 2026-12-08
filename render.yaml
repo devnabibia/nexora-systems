@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: nexora-api
+    name: nabibia-api
     runtime: go
     rootDir: backend
     buildCommand: go build -o app ./cmd/api
