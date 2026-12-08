@@ -18,7 +18,8 @@
     "forceConsistentCasingInFileNames": true
   },
   "include": [
-    "src/App.tsx",
-    "src/main.tsx"
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.d.ts"
   ]
 }
