@@ -1,4 +1,4 @@
-module github.com/devnabibia/nexora-systems/backend
+module github.com/devnabibia/nabibia-systems/backend
 
 go 1.23
 
