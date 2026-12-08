@@ -219,7 +219,8 @@
       return '"' + safe.replaceAll('"', '""') + '"';
     };
     const rows = [['ID','Name','Email','Company','Subject','Status','Created','Message'], ...visibleEnquiries.map((item) => [String(item.id),item.name,item.email,item.company ?? '',item.subject,item.status,item.createdAt,item.message])];
-    const csv = rows.map((row) => row.map(safeCell).join(',')).join('\\r\\n');
+    const csv = rows.map((row) => row.map(safeCell).join(',')).join('\\r\
+');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a'); link.href = url; link.download = 'nexora-enquiries.csv'; link.click(); URL.revokeObjectURL(url);
   }
@@ -452,8 +453,15 @@
   .quiet-button { color: #dce6f6; border: 1px solid rgba(169,190,222,.18); background: rgba(255,255,255,.04); }
   .security-note { margin: 20px 0 0; color: #75839a; font-size: 12px; line-height: 1.6; }
   .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
-  .status-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 30px 0 0; }\n  .status-summary article { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border: 1px solid rgba(169,190,222,.12); border-radius: 10px; background: rgba(16,24,39,.62); }\n  .status-summary span { color: #91a0b8; font-size: 12px; }\n  .status-summary strong { font: 800 22px Manrope, Arial, sans-serif; }\n  .toolbar { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; padding: 14px; border: 1px solid rgba(169,190,222,.12); border-radius: 12px; background: rgba(16,24,39,.6); }
-  .toolbar select { width: auto; min-width: 145px; }\n  .toolbar .search-input { flex: 1; min-width: 170px; }\n  .toolbar .search-label { white-space: nowrap; }\n  .export-button { white-space: nowrap; }
+  .status-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 30px 0 0; }
+  .status-summary article { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border: 1px solid rgba(169,190,222,.12); border-radius: 10px; background: rgba(16,24,39,.62); }
+  .status-summary span { color: #91a0b8; font-size: 12px; }
+  .status-summary strong { font: 800 22px Manrope, Arial, sans-serif; }
+  .toolbar { display: flex; align-items: center; gap: 12px; margin: 16px 0 20px; padding: 14px; border: 1px solid rgba(169,190,222,.12); border-radius: 12px; background: rgba(16,24,39,.6); }
+  .toolbar select { width: auto; min-width: 145px; }
+  .toolbar .search-input { flex: 1; min-width: 170px; }
+  .toolbar .search-label { white-space: nowrap; }
+  .export-button { white-space: nowrap; }
   .count { margin-left: auto; color: #91a0b8; font-size: 13px; }
   .enquiry-list { display: grid; gap: 14px; }
   .enquiry-card { padding: 24px; border: 1px solid rgba(169,190,222,.14); border-radius: 14px; background: rgba(16,24,39,.82); }

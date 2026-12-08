@@ -270,7 +270,7 @@
         </div>
         <label>Company <span class="optional">(optional)</span><input maxlength="120" autocomplete="organization" bind:value={enquiry.company} placeholder="Your organisation" /></label>
         <label>What can we help with?<input required minlength="3" maxlength="120" bind:value={enquiry.subject} placeholder="Website, platform, API, consulting..." /></label>
-        <label>Tell us a little more<textarea required minlength="20" maxlength="5000" rows="5" bind:value={enquiry.message} placeholder="Share the challenge, goals and any useful context..." /></label>
+        <label>Tell us a little more<textarea required minlength="20" maxlength="5000" rows="5" bind:value={enquiry.message} placeholder="Share the challenge, goals and any useful context..."></textarea></label>
         {#if enquiryMessage}<p class:form-error={enquiryError} class="form-feedback" role="status">{enquiryMessage}</p>{/if}
         <button class="btn btn-primary submit-button" type="submit" disabled={submitting}>{submitting ? 'Sending enquiry…' : 'Send enquiry'} <span>↗</span></button>
         <p class="form-privacy">Your details are used only to respond to this enquiry.</p>

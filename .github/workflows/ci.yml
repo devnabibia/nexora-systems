@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/restore-sveltekit-frontend]
   pull_request:
     branches: [main]
 
@@ -18,9 +18,9 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Check TypeScript
+      - name: Check Svelte and TypeScript
         run: npm run check
-      - name: Build React frontend
+      - name: Build SvelteKit application
         run: npm run build
 
   backend:
