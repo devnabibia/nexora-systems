@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-const API=(import.meta.env.VITE_API_BASE_URL||'http://localhost:8080').replace(/\\/+$/,'');
+const API=(import.meta.env.VITE_API_BASE_URL||'http://localhost:8080').replace(/\/+$/,'');
 type Status='new'|'in_progress'|'closed';
 type Enquiry={id:number;clientId?:number;name:string;email:string;company?:string;subject:string;message:string;status:Status;createdAt:string};
 type Client={id:number;name:string;email:string;company?:string;enquiryCount:number};
