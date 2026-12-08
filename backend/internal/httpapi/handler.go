@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 )
 
 type Handler struct {
@@ -13,6 +14,7 @@ type Handler struct {
 	allowAll   bool
 	store      enquiryStore
 	adminToken string
+	contactLimiter *contactRateLimiter
 }
 
 type service struct {
@@ -41,7 +43,7 @@ func NewHandlerWithLeadManagement(logger *slog.Logger, allowedOrigins []string, 
 		if origin=="*" { allowAll=true }
 		if origin!="" && origin!="*" { origins[origin]=struct{}{} }
 	}
-	h:=&Handler{logger:logger,origins:origins,allowAll:allowAll,store:store,adminToken:adminToken}
+	h:=&Handler{logger:logger,origins:origins,allowAll:allowAll,store:store,adminToken:adminToken,contactLimiter:newContactRateLimiter(5,15*time.Minute)}
 	mux:=http.NewServeMux()
 	mux.HandleFunc("GET /healthz",h.health)
 	mux.HandleFunc("GET /api/v1/services",h.services)
