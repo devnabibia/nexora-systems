@@ -27,15 +27,26 @@ type enquiryStore interface {
 }
 
 func (h *Handler) adminEnquiries(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, private")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Vary", "Authorization")
 	if h.adminToken == "" || h.store == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Lead management is not configured."})
 		return
 	}
+	clientIP := remoteClientIP(r.RemoteAddr)
+	if retryAfter, blocked := h.adminAuthLimiter.blocked(clientIP, time.Now()); blocked {
+		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many failed admin sign-in attempts. Try again later."})
+		return
+	}
 	provided := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(h.adminToken)) != 1 {
+		h.adminAuthLimiter.recordFailure(clientIP, time.Now())
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
 		return
 	}
+	h.adminAuthLimiter.clear(clientIP)
 
 	if r.URL.Path == "/api/v1/admin/clients" {
 		if r.Method != http.MethodGet { w.Header().Set("Allow", "GET"); writeJSON(w,http.StatusMethodNotAllowed,map[string]string{"error":"Method not allowed"}); return }
