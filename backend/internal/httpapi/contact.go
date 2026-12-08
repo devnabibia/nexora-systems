@@ -64,8 +64,8 @@ func (h *Handler) contact(w http.ResponseWriter,r *http.Request) {
 		h.logger.Error("contact delivery is not configured")
 		writeJSON(w,http.StatusServiceUnavailable,map[string]string{"error":"The enquiry service is temporarily unavailable. Please email nangendodennis@gmail.com directly."}); return
 	}
-	body:=fmt.Sprintf("New Nexora Systems enquiry\n\nName: %s\nEmail: %s\nCompany: %s\nSubject: %s\n\n%s",input.Name,input.Email,input.Company,input.Subject,input.Message)
-	payload,_:=json.Marshal(map[string]any{"from":from,"to":[]string{to},"reply_to":input.Email,"subject":"Nexora enquiry: "+input.Subject,"text":body})
+	body:=fmt.Sprintf("New Nabibia Systems enquiry\n\nName: %s\nEmail: %s\nCompany: %s\nSubject: %s\n\n%s",input.Name,input.Email,input.Company,input.Subject,input.Message)
+	payload,_:=json.Marshal(map[string]any{"from":from,"to":[]string{to},"reply_to":input.Email,"subject":"Nabibia enquiry: "+input.Subject,"text":body})
 	req,err:=http.NewRequestWithContext(ctx,http.MethodPost,"https://api.resend.com/emails",bytes.NewReader(payload))
 	if err!=nil {
 		if saved { writeJSON(w,http.StatusAccepted,map[string]string{"message":"Your enquiry has been saved. Email notification could not be prepared."}); return }
@@ -85,7 +85,7 @@ func (h *Handler) contact(w http.ResponseWriter,r *http.Request) {
 		if saved { writeJSON(w,http.StatusAccepted,map[string]string{"message":"Your enquiry has been saved. Our team will follow up."}); return }
 		writeJSON(w,http.StatusBadGateway,map[string]string{"error":"We could not deliver your enquiry. Please try again or email us directly."}); return
 	}
-	writeJSON(w,http.StatusAccepted,map[string]string{"message":"Thank you. Your enquiry has been sent to Nexora Systems."})
+	writeJSON(w,http.StatusAccepted,map[string]string{"message":"Thank you. Your enquiry has been sent to Nabibia Systems."})
 }
 
 func validEmail(value string) bool {
