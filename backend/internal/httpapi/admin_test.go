@@ -164,3 +164,25 @@ func TestAdminCanConvertEnquiryAndListClients(t *testing.T) {
 	listed:=request(http.MethodGet,"/api/v1/admin/clients")
 	if listed.Code!=http.StatusOK || !strings.Contains(listed.Body.String(),"Amina Client") { t.Fatalf("expected client in directory, got %d: %s",listed.Code,listed.Body.String()) }
 }
+
+
+func TestAdminAuthenticationLocksOutRepeatedFailures(t *testing.T) {
+	store := &memoryEnquiryStore{}
+	handler := NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, store, "secret-token")
+	for i := 0; i < 5; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/enquiries", nil)
+		req.RemoteAddr = "192.0.2.44:1234"
+		req.Header.Set("Authorization", "Bearer wrong-token")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized { t.Fatalf("attempt %d: expected 401, got %d", i+1, rec.Code) }
+		if rec.Header().Get("Cache-Control") == "" { t.Fatal("admin response must disable caching") }
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/enquiries", nil)
+	req.RemoteAddr = "192.0.2.44:1234"
+	req.Header.Set("Authorization", "Bearer secret-token")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTooManyRequests { t.Fatalf("expected lockout 429, got %d", rec.Code) }
+	if rec.Header().Get("Retry-After") == "" { t.Fatal("expected Retry-After during lockout") }
+}
