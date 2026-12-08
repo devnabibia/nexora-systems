@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/devnabibia/nabibia-systems/backend/internal/httpapi"
-	"github.com/devnabibia/nabibia-systems/backend/internal/storage"
+	"github.com/devnabibia/nexora-systems/backend/internal/httpapi"
+	"github.com/devnabibia/nexora-systems/backend/internal/storage"
 )
 
 func main() {
