@@ -47,16 +47,16 @@
   ]);
 
   const repositories = [
-    { name: 'Dennis-nangendo-', description: 'An engineering and development workspace.', url: 'https://github.com/devnabibia/Dennis-nangendo-' },
-    { name: 'hmis', description: 'Repository for a hospital management information system.', url: 'https://github.com/devnabibia/hmis' },
-    { name: 'hospital-management-system', description: 'A project repository focused on hospital management workflows.', url: 'https://github.com/devnabibia/hospital-management-system' },
-    { name: 'banking', description: 'A bank management system built with PHP, MySQL, HTML, CSS and Bootstrap.', url: 'https://github.com/devnabibia/banking' },
-    { name: 'Devnabibia-', description: 'A development repository from the Devnabibia workspace.', url: 'https://github.com/devnabibia/Devnabibia-' },
-    { name: 'vcard-personal-portfolio-master', description: 'A personal portfolio and vCard website project.', url: 'https://github.com/devnabibia/vcard-personal-portfolio-master' },
-    { name: 'alx-student', description: 'A repository associated with ALX software engineering studies.', url: 'https://github.com/devnabibia/alx-student' },
-    { name: 'personal_website', description: 'A personal website project.', url: 'https://github.com/devnabibia/personal_website' },
-    { name: 'alx-zero_day', description: 'An introductory ALX repository covering early software engineering exercises.', url: 'https://github.com/devnabibia/alx-zero_day' },
-    { name: 'alx_jael', description: 'A repository from the ALX learning and development workspace.', url: 'https://github.com/devnabibia/alx_jael' }
+    { name: 'wisdom-tcp-server', description: 'A TCP server project exploring network communication and server-side engineering.', url: 'https://github.com/devnabibia/wisdom-tcp-server' },
+    { name: 'shopify', description: 'A repository for Shopify-related development and integrations.', url: 'https://github.com/devnabibia/shopify' },
+    { name: 'Inventra', description: 'An inventory and business management software project.', url: 'https://github.com/devnabibia/Inventra' },
+    { name: 'portfolio1', description: 'A personal portfolio website project.', url: 'https://github.com/devnabibia/portfolio1' },
+    { name: 'daraja-go', description: 'A Go project for working with Safaricom Daraja and M-Pesa APIs.', url: 'https://github.com/devnabibia/daraja-go' },
+    { name: 'nabibia01', description: 'A personal web and development project.', url: 'https://github.com/devnabibia/nabibia01' },
+    { name: 'TouchL', description: 'A software project in the TouchL workspace.', url: 'https://github.com/devnabibia/TouchL' },
+    { name: 'order-flow', description: 'An order processing and workflow project.', url: 'https://github.com/devnabibia/order-flow' },
+    { name: 'MartPro', description: 'A marketplace and commerce software project.', url: 'https://github.com/devnabibia/MartPro' },
+    { name: 'wschat', description: 'A real-time chat and communication application.', url: 'https://github.com/devnabibia/wschat' }
   ];
 
   const year = new Date().getFullYear();
@@ -211,7 +211,7 @@
       <div class="repo-heading">
         <p class="eyebrow">More from GitHub</p>
         <h3>Explore our repositories.</h3>
-        <p>Browse the first ten repositories from our GitHub project list.</p>
+        <p>Browse the last ten repositories from our GitHub project list.</p>
       </div>
       <div class="repo-grid">
         {#each repositories as repository, i}
