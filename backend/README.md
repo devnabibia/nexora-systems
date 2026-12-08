@@ -1,6 +1,6 @@
-# Nexora Go API
+# Nabibia Systems Go API
 
-Go HTTP API for the Nexora Systems SvelteKit website.
+Go HTTP API for the Nabibia Systems SvelteKit website.
 
 ## Endpoints
 
@@ -27,7 +27,7 @@ The server listens on port `8080` by default. Set `PORT` to override it.
 
 - `PORT`: HTTP listen port (default `8080`).
 - `CORS_ALLOWED_ORIGINS`: comma-separated allowed browser origins. Avoid `*` in production.
-- `DATABASE_URL`: PostgreSQL connection URL. When configured, the API creates the `nexora_enquiries` table and persists enquiries.
+- `DATABASE_URL`: PostgreSQL connection URL. When configured, the API creates the `nabibia_enquiries` table and persists enquiries.
 - `ADMIN_API_TOKEN`: long random secret used as a Bearer token for admin endpoints. Keep it private and do not commit it.
 - `RESEND_API_KEY`, `RESEND_FROM`, `CONTACT_TO`: optional email delivery settings. If email is unavailable but PostgreSQL is configured, the enquiry is still safely stored.
 
