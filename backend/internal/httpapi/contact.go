@@ -26,7 +26,24 @@ type contactRequest struct {
 }
 
 func (h *Handler) contact(w http.ResponseWriter,r *http.Request) {
-	if retryAfter, allowed := h.contactLimiter.allow(r.RemoteAddr, r.Header.Get("X-Forwarded-For"), time.Now()); !allowed {
+	clientIP := clientIP(r.RemoteAddr, r.Header.Get("X-Forwarded-For"))
+	if limiter, ok := h.store.(interface {
+		AllowContact(context.Context, string, int, time.Duration) (int, bool, error)
+	}); ok {
+		limitCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		retryAfter, allowed, err := limiter.AllowContact(limitCtx, clientIP, 5, 15*time.Minute)
+		cancel()
+		if err != nil {
+			h.logger.Error("contact rate limit check failed", "error", err)
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"The enquiry service is temporarily unavailable. Please try again shortly."})
+			return
+		}
+		if !allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"Too many enquiries. Please wait before trying again."})
+			return
+		}
+	} else if retryAfter, allowed := h.contactLimiter.allow(r.RemoteAddr, r.Header.Get("X-Forwarded-For"), time.Now()); !allowed {
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"Too many enquiries. Please wait before trying again."})
 		return
