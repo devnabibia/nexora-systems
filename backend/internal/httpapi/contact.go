@@ -11,6 +11,7 @@ import (
 	"net/mail"
 	"os"
 	"strings"
+	"strconv"
 	"time"
 
 	"github.com/devnabibia/nexora-systems/backend/internal/storage"
@@ -25,6 +26,11 @@ type contactRequest struct {
 }
 
 func (h *Handler) contact(w http.ResponseWriter,r *http.Request) {
+	if retryAfter, allowed := h.contactLimiter.allow(r.RemoteAddr, r.Header.Get("X-Forwarded-For"), time.Now()); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"Too many enquiries. Please wait before trying again."})
+		return
+	}
 	if r.Header.Get("Content-Type")!="" && !strings.HasPrefix(r.Header.Get("Content-Type"),"application/json") {
 		writeJSON(w,http.StatusUnsupportedMediaType,map[string]string{"error":"Content-Type must be application/json"}); return
 	}
