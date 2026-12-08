@@ -79,6 +79,25 @@ func (m *memoryEnquiryStore) ConvertEnquiryToClient(_ context.Context, enquiryID
 }
 func (m *memoryEnquiryStore) ListClients(_ context.Context) ([]storage.Client,error) { return m.clients,nil }
 
+func (m *memoryEnquiryStore) GetAdminOverview(_ context.Context) (storage.AdminOverview, error) {
+	overview := storage.AdminOverview{TotalEnquiries:len(m.items),TotalClients:len(m.clients),RecentEnquiries:[]storage.Enquiry{},UpcomingReminders:[]storage.UpcomingReminder{}}
+	for _, item := range m.items {
+		switch item.Status { case "new": overview.NewEnquiries++; case "in_progress": overview.InProgressEnquiries++; case "closed": overview.ClosedEnquiries++ }
+		if len(overview.RecentEnquiries) < 5 { overview.RecentEnquiries=append(overview.RecentEnquiries,item) }
+	}
+	for _, reminder := range m.reminders {
+		if reminder.Completed { continue }
+		for _, enquiry := range m.items {
+			if enquiry.ID == reminder.EnquiryID {
+				overview.UpcomingReminders=append(overview.UpcomingReminders,storage.UpcomingReminder{ID:reminder.ID,EnquiryID:reminder.EnquiryID,Title:reminder.Title,DueAt:reminder.DueAt,EnquirySubject:enquiry.Subject,ClientName:enquiry.Name})
+				break
+			}
+		}
+	}
+	return overview,nil
+}
+
+
 func TestAdminEnquiriesRequiresBearerToken(t *testing.T) {
 	store:=&memoryEnquiryStore{}
 	handler:=NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard,nil)),nil,store,"secret-token")
@@ -186,3 +205,25 @@ func TestAdminAuthenticationLocksOutRepeatedFailures(t *testing.T) {
 	if rec.Code != http.StatusTooManyRequests { t.Fatalf("expected lockout 429, got %d", rec.Code) }
 	if rec.Header().Get("Retry-After") == "" { t.Fatal("expected Retry-After during lockout") }
 }
+
+
+func TestAdminOverviewReturnsWorkspaceMetrics(t *testing.T) {
+	store := &memoryEnquiryStore{
+		items: []storage.Enquiry{
+			{ID:1,Name:"New Lead",Email:"new@example.com",Subject:"New project",Status:"new"},
+			{ID:2,Name:"Active Lead",Email:"active@example.com",Subject:"Active project",Status:"in_progress"},
+			{ID:3,Name:"Closed Lead",Email:"closed@example.com",Subject:"Closed project",Status:"closed"},
+		},
+		clients: []storage.Client{{ID:1,Name:"Existing Client",Email:"client@example.com"}},
+	}
+	handler := NewHandlerWithLeadManagement(slog.New(slog.NewTextHandler(io.Discard,nil)),nil,store,"secret-token")
+	req := httptest.NewRequest(http.MethodGet,"/api/v1/admin/overview",nil)
+	req.Header.Set("Authorization","Bearer secret-token")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec,req)
+	if rec.Code != http.StatusOK { t.Fatalf("expected 200, got %d: %s",rec.Code,rec.Body.String()) }
+	for _, expected := range []string{`"totalEnquiries":3`,`"newEnquiries":1`,`"inProgressEnquiries":1`,`"closedEnquiries":1`,`"totalClients":1`} {
+		if !strings.Contains(rec.Body.String(),expected) { t.Fatalf("expected %s in response: %s",expected,rec.Body.String()) }
+	}
+}
+

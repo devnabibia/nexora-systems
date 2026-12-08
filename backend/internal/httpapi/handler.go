@@ -52,6 +52,7 @@ func NewHandlerWithLeadManagement(logger *slog.Logger, allowedOrigins []string, 
 	mux.HandleFunc("POST /api/v1/contact",h.contact)
 	mux.HandleFunc("/api/v1/admin/enquiries",h.adminEnquiries)
 	mux.HandleFunc("/api/v1/admin/clients",h.adminEnquiries)
+mux.HandleFunc("/api/v1/admin/overview",h.adminEnquiries)
 	mux.HandleFunc("/api/v1/admin/enquiries/",h.adminEnquiries)
 	return h.cors(mux)
 }

@@ -48,6 +48,25 @@ type Client struct {
 	EnquiryCount int `json:"enquiryCount"`
 }
 
+type AdminOverview struct {
+	TotalEnquiries int `json:"totalEnquiries"`
+	NewEnquiries int `json:"newEnquiries"`
+	InProgressEnquiries int `json:"inProgressEnquiries"`
+	ClosedEnquiries int `json:"closedEnquiries"`
+	TotalClients int `json:"totalClients"`
+	RecentEnquiries []Enquiry `json:"recentEnquiries"`
+	UpcomingReminders []UpcomingReminder `json:"upcomingReminders"`
+}
+
+type UpcomingReminder struct {
+	ID int64 `json:"id"`
+	EnquiryID int64 `json:"enquiryId"`
+	Title string `json:"title"`
+	DueAt time.Time `json:"dueAt"`
+	EnquirySubject string `json:"enquirySubject"`
+	ClientName string `json:"clientName"`
+}
+
 type Postgres struct { db *sql.DB }
 
 func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
@@ -256,4 +275,45 @@ func (p *Postgres) AllowContact(ctx context.Context, clientIP string, limit int,
 	}
 	if err != nil { return 0, false, err }
 	return 0, count <= limit, nil
+}
+
+
+// GetAdminOverview returns aggregate workspace metrics and the next follow-ups.
+func (p *Postgres) GetAdminOverview(ctx context.Context) (AdminOverview, error) {
+	var overview AdminOverview
+	err := p.db.QueryRowContext(ctx, `SELECT COUNT(*),
+		COUNT(*) FILTER (WHERE status='new'),
+		COUNT(*) FILTER (WHERE status='in_progress'),
+		COUNT(*) FILTER (WHERE status='closed')
+		FROM nexora_enquiries`).Scan(&overview.TotalEnquiries, &overview.NewEnquiries, &overview.InProgressEnquiries, &overview.ClosedEnquiries)
+	if err != nil { return overview, err }
+	if err := p.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM nexora_clients`).Scan(&overview.TotalClients); err != nil { return overview, err }
+
+	rows, err := p.db.QueryContext(ctx, `SELECT id,name,email,company,subject,message,status,created_at,client_id
+		FROM nexora_enquiries ORDER BY created_at DESC,id DESC LIMIT 5`)
+	if err != nil { return overview, err }
+	overview.RecentEnquiries = make([]Enquiry, 0, 5)
+	for rows.Next() {
+		var item Enquiry
+		if err := rows.Scan(&item.ID,&item.Name,&item.Email,&item.Company,&item.Subject,&item.Message,&item.Status,&item.CreatedAt,&item.ClientID); err != nil { rows.Close(); return overview, err }
+		overview.RecentEnquiries = append(overview.RecentEnquiries, item)
+	}
+	if err := rows.Err(); err != nil { rows.Close(); return overview, err }
+	rows.Close()
+
+	reminders, err := p.db.QueryContext(ctx, `SELECT r.id,r.enquiry_id,r.title,r.due_at,e.subject,e.name
+		FROM nexora_enquiry_reminders r
+		JOIN nexora_enquiries e ON e.id=r.enquiry_id
+		WHERE r.completed=FALSE
+		ORDER BY r.due_at ASC LIMIT 6`)
+	if err != nil { return overview, err }
+	overview.UpcomingReminders = make([]UpcomingReminder, 0, 6)
+	for reminders.Next() {
+		var item UpcomingReminder
+		if err := reminders.Scan(&item.ID,&item.EnquiryID,&item.Title,&item.DueAt,&item.EnquirySubject,&item.ClientName); err != nil { reminders.Close(); return overview, err }
+		overview.UpcomingReminders = append(overview.UpcomingReminders, item)
+	}
+	if err := reminders.Err(); err != nil { reminders.Close(); return overview, err }
+	reminders.Close()
+	return overview, nil
 }

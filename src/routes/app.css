@@ -36,3 +36,26 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .container { width: min(100% - 36px, 1160px); }
   .section { padding: 76px 0; }
 }
+
+/* Admin workspace overview */
+.workspace-overview { margin: 26px 0 30px; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(145deg, rgba(19,34,57,.92), rgba(12,20,34,.96)); }
+.overview-title { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:20px; }
+.overview-title .eyebrow { margin:0 0 7px; }
+.overview-title h2 { margin:0; font:700 1.35rem Manrope,sans-serif; letter-spacing:-.03em; }
+.overview-title > span { color:var(--muted); font-size:.78rem; }
+.overview-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.overview-metrics article { padding:17px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.025); display:flex; flex-direction:column; gap:7px; }
+.overview-metrics article span,.overview-metrics article small { color:var(--muted); font-size:.78rem; }
+.overview-metrics article strong { font:800 1.9rem Manrope,sans-serif; letter-spacing:-.05em; }
+.overview-columns { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+.overview-panel { min-width:0; padding:18px; border:1px solid var(--line); border-radius:12px; background:rgba(4,10,19,.25); }
+.overview-panel h3 { margin:0 0 12px; font:700 1rem Manrope,sans-serif; }
+.overview-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:11px 0; border-top:1px solid var(--line); }
+.overview-row > div { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.overview-row strong { font-size:.86rem; }
+.overview-row span,.overview-row small,.overview-empty { color:var(--muted); font-size:.76rem; }
+.overview-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.overview-row small { flex-shrink:0; text-align:right; }
+.overview-empty { margin:0; padding:12px 0; }
+@media(max-width:760px) { .overview-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .overview-columns { grid-template-columns:1fr; } .workspace-overview { padding:17px; } }
+@media(max-width:420px) { .overview-title { align-items:flex-start; flex-direction:column; } .overview-row { align-items:flex-start; flex-direction:column; gap:5px; } .overview-row small { text-align:left; } }
