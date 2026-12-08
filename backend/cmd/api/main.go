@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/devnabibia/nexora-systems/backend/internal/httpapi"
-	"github.com/devnabibia/nexora-systems/backend/internal/storage"
+	"github.com/devnabibia/nabibia-systems/backend/internal/httpapi"
+	"github.com/devnabibia/nabibia-systems/backend/internal/storage"
 )
 
 func main() {
@@ -48,7 +48,7 @@ func main() {
 	ctx,stop := signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM)
 	defer stop()
 	go func() {
-		logger.Info("Nexora API starting","port",port)
+		logger.Info("Nabibia API starting","port",port)
 		if err:=server.ListenAndServe(); err!=nil && !errors.Is(err,http.ErrServerClosed) {
 			logger.Error("API server failed","error",err)
 			stop()
@@ -58,5 +58,5 @@ func main() {
 	shutdownCtx,cancel := context.WithTimeout(context.Background(),10*time.Second)
 	defer cancel()
 	if err:=server.Shutdown(shutdownCtx); err!=nil { logger.Error("graceful shutdown failed","error",err) }
-	logger.Info("Nexora API stopped")
+	logger.Info("Nabibia API stopped")
 }
