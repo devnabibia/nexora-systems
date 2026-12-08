@@ -1,6 +1,6 @@
-# Nexora Systems
+# Nabibia Systems
 
-Nexora Systems is a technology company website and private enquiry workspace. The platform showcases software engineering services and selected products, captures customer enquiries, and provides a protected lead-management dashboard.
+Nabibia Systems is a technology company website and private enquiry workspace. The platform showcases software engineering services and selected products, captures customer enquiries, and provides a protected lead-management dashboard.
 
 ## Technology
 
@@ -10,7 +10,7 @@ Nexora Systems is a technology company website and private enquiry workspace. Th
 - **Data:** PostgreSQL
 - **Delivery:** Render, Vercel, GitHub Actions
 
-React and TypeScript are part of Nexora's client-facing engineering capabilities. The current website application itself is built with SvelteKit and TypeScript.
+React and TypeScript are part of Nabibia's client-facing engineering capabilities. The current website application itself is built with SvelteKit and TypeScript.
 
 ## Features
 
@@ -95,4 +95,4 @@ Email: nangendodennis@gmail.com
 
 ## Brand
 
-**Nexora Systems — Engineering what's next.** We build custom software, digital products, cloud solutions and technology systems.
+**Nabibia Systems — Engineering what's next.** We build custom software, digital products, cloud solutions and technology systems.
